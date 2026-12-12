@@ -285,6 +285,12 @@
             <tbody id="results-tbody" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
+
+        <div class="grid grid-cols-3 gap-4 pt-8 text-center text-xs text-slate-700">
+          <div class="border-t border-slate-400 pt-2">Sędzia Główny<br><span id="sig-chief" class="font-semibold"></span></div>
+          <div class="border-t border-slate-400 pt-2">Przewodniczący RTS<br><span id="sig-rts" class="font-semibold"></span></div>
+          <div class="border-t border-slate-400 pt-2">Obserwator PZSS/WZSS<br><span id="sig-observer" class="font-semibold"></span></div>
+        </div>
       </div>
     </section>
 
@@ -294,6 +300,7 @@
         <h2 class="text-lg font-bold text-slate-900">Synchronizacja i kopia zapasowa (.json)</h2>
         <div class="flex flex-wrap gap-3">
           <button id="btn-export-json" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800">Pobierz pełną bazę (.json)</button>
+          <button id="btn-export-judge-json" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-500">Eksportuj paczkę wyników sędziego (.json)</button>
           <label class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-black hover:bg-amber-300 cursor-pointer">
             Scal wyniki z pliku (.json)
             <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
@@ -347,7 +354,14 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return defaultState();
         const parsed = JSON.parse(raw);
-        return { ...defaultState(), ...parsed, metadata: { ...defaultState().metadata, ...(parsed.metadata || {}) } };
+        return {
+          ...defaultState(),
+          ...parsed,
+          metadata: { ...defaultState().metadata, ...(parsed.metadata || {}) },
+          competitions: Array.isArray(parsed.competitions) && parsed.competitions.length ? parsed.competitions : defaultState().competitions,
+          entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+          scanHistory: Array.isArray(parsed.scanHistory) ? parsed.scanHistory : []
+        };
       } catch (e) {
         return defaultState();
       }
@@ -357,12 +371,17 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
-        showToast('Błąd zapisu w pamięci przeglądarki.', 'error');
+        showToast('Błąd zapisu w pamięci przeglądarki (brak miejsca).', 'error');
       }
     }
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function csvCell(val) {
+      const s = String(val ?? '').replace(/"/g, '""');
+      return `"${s}"`;
     }
 
     function showToast(msg, type = 'info') {
@@ -391,7 +410,6 @@
       link.href = URL.createObjectURL(blob);
     })();
 
-    // Wbudowany generator macierzy QR (bez limitu 528 znaków qrcodejs)
     const EmbeddedQR = (() => {
       const EXP = new Uint8Array(256), LOG = new Uint8Array(256);
       let x = 1;
@@ -532,7 +550,6 @@
           }
           dir = -dir;
         }
-        // Format info (ECC L = 1, mask 0)
         const fmtBits = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
         for (let i = 0; i < 6; i++) { grid[8][i] = fmtBits[i]; grid[i][8] = fmtBits[14 - i]; }
         grid[8][7] = fmtBits[6]; grid[8][8] = fmtBits[7]; grid[7][8] = fmtBits[8];
@@ -576,6 +593,7 @@
     }
 
     function switchTab(tabName) {
+      if (tabName !== 'judge' && qrStream) stopQrScanner();
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       const target = document.getElementById(`tab-${tabName}`);
       if (target) target.classList.remove('hidden');
@@ -696,9 +714,13 @@
         </span>
       `).join('');
 
+      const prevComp = document.getElementById('entry-comp').value;
+      const prevResComp = document.getElementById('results-comp').value;
       const optionsHtml = appState.competitions.map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)}</option>`).join('');
       document.getElementById('entry-comp').innerHTML = optionsHtml;
       document.getElementById('results-comp').innerHTML = optionsHtml;
+      if (prevComp && appState.competitions.some(c => c.code === prevComp)) document.getElementById('entry-comp').value = prevComp;
+      if (prevResComp && appState.competitions.some(c => c.code === prevResComp)) document.getElementById('results-comp').value = prevResComp;
 
       document.getElementById('entries-count').textContent = appState.entries.length;
       document.getElementById('entries-tbody').innerHTML = appState.entries.map(e => `
@@ -719,6 +741,10 @@
 
     function deleteEntry(id) {
       appState.entries = appState.entries.filter(e => e.id !== id);
+      if (activeEntryId === id) {
+        activeEntryId = null;
+        document.getElementById('judge-card').classList.add('hidden');
+      }
       saveState();
       renderOffice();
     }
@@ -843,7 +869,9 @@
     }
 
     async function startQrScanner() {
-      if (typeof jsQR === 'undefined') return showToast('Brak biblioteki jsQR.', 'error');
+      if (typeof jsQR === 'undefined' && !('BarcodeDetector' in window)) {
+        return showToast('Brak wsparcia skanera QR w tej przeglądarce.', 'error');
+      }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return showToast('Przeglądarka blokuje kamerę (wymagany HTTPS).', 'error');
       }
@@ -874,27 +902,46 @@
 
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const barcodeDetector = ('BarcodeDetector' in window)
+          ? new BarcodeDetector({ formats: ['qr_code'] })
+          : null;
         let lastCode = '';
         let lastTime = 0;
+        let busy = false;
 
-        const tick = () => {
+        const tick = async () => {
           if (!qrStream) return;
-          if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
-            const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
-            canvas.width = Math.round(video.videoWidth * scale);
-            canvas.height = Math.round(video.videoHeight * scale);
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-            if (code && code.data) {
-              const now = Date.now();
-              if (code.data !== lastCode || now - lastTime > 2500) {
-                lastCode = code.data;
-                lastTime = now;
-                if (statusEl) statusEl.textContent = 'Zeskanowano kod QR — przetwarzanie...';
-                handleDecodedOfficeQr(code.data);
-                return;
+          if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+            busy = true;
+            try {
+              let decoded = '';
+              if (barcodeDetector) {
+                try {
+                  const found = await barcodeDetector.detect(video);
+                  if (found && found.length && found[0].rawValue) decoded = found[0].rawValue;
+                } catch (_) {}
               }
+              if (!decoded && typeof jsQR !== 'undefined') {
+                const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
+                canvas.width = Math.round(video.videoWidth * scale);
+                canvas.height = Math.round(video.videoHeight * scale);
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+                if (code && code.data) decoded = code.data;
+              }
+              if (decoded) {
+                const now = Date.now();
+                if (decoded !== lastCode || now - lastTime > 2500) {
+                  lastCode = decoded;
+                  lastTime = now;
+                  if (statusEl) statusEl.textContent = 'Zeskanowano kod QR — przetwarzanie...';
+                  handleDecodedOfficeQr(decoded);
+                  return;
+                }
+              }
+            } finally {
+              busy = false;
             }
           }
           qrRafId = requestAnimationFrame(tick);
@@ -908,6 +955,7 @@
 
     function stopQrScanner() {
       if (qrRafId) cancelAnimationFrame(qrRafId);
+      qrRafId = null;
       if (qrStream) qrStream.getTracks().forEach(t => t.stop());
       qrStream = null;
       document.getElementById('qr-scanner-box').classList.add('hidden');
@@ -921,6 +969,9 @@
       const m = appState.metadata;
       document.getElementById('print-title').textContent = `Komunikat — ${comp || 'Wszystkie'}`;
       document.getElementById('print-meta').textContent = `${m.name || ''} | ${m.date || ''} | ${m.club || ''}`;
+      document.getElementById('sig-chief').textContent = m.chief || '';
+      document.getElementById('sig-rts').textContent = m.rts || '';
+      document.getElementById('sig-observer').textContent = m.observer || '';
 
       const rows = appState.entries
         .filter(e => (!comp || e.competition === comp) && e.score !== null && e.score !== undefined)
@@ -982,6 +1033,7 @@
       const code = document.getElementById('comp-code').value.trim().toUpperCase();
       const name = document.getElementById('comp-name').value.trim();
       if (!code || !name) return showToast('Podaj kod i nazwę konkurencji.', 'error');
+      if (appState.competitions.some(c => c.code === code)) return showToast('Taki kod konkurencji już istnieje.', 'error');
       appState.competitions.push({ code, name });
       document.getElementById('comp-code').value = '';
       document.getElementById('comp-name').value = '';
@@ -994,8 +1046,9 @@
       const license = document.getElementById('entry-lic').value.trim() || 'BRAK';
       const competition = document.getElementById('entry-comp').value;
       if (!shooterName) return showToast('Podaj imię i nazwisko.', 'error');
+      const id = 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
       appState.entries.push({
-        id: 'e_' + Date.now().toString(36), shooterName, club, license, competition,
+        id, shooterName, club, license, competition,
         shift: 1, lane: (appState.entries.length % 10) + 1, score: null, xCount: 0, signature: null
       });
       document.getElementById('entry-name').value = '';
@@ -1029,8 +1082,11 @@
 
     document.getElementById('btn-export-csv').addEventListener('click', () => {
       const lines = ['Zawodnik;Klub;Licencja;Konkurencja;10X;Wynik'];
-      appState.entries.forEach(e => lines.push(`${e.shooterName};${e.club};${e.license || 'BRAK'};${e.competition};${e.xCount || 0};${e.score ?? ''}`));
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      appState.entries.forEach(e => lines.push([
+        csvCell(e.shooterName), csvCell(e.club), csvCell(e.license || 'BRAK'),
+        csvCell(e.competition), csvCell(e.xCount || 0), csvCell(e.score ?? '')
+      ].join(';')));
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'wyniki_pzss.csv';
@@ -1045,6 +1101,18 @@
       a.click();
     });
 
+    document.getElementById('btn-export-judge-json').addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        entries: appState.entries.filter(e => e.score !== null && e.score !== undefined || e.signature)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'wyniki_sedziego.json';
+      a.click();
+    });
+
     document.getElementById('input-import-json').addEventListener('change', async (ev) => {
       const file = ev.target.files[0];
       if (!file) return;
@@ -1052,13 +1120,18 @@
         const data = JSON.parse(await file.text());
         if (Array.isArray(data.entries)) {
           const map = new Map(appState.entries.map(e => [e.id, e]));
-          data.entries.forEach(e => map.set(e.id, { ...map.get(e.id), ...e }));
+          data.entries.forEach(e => {
+            if (!e || !e.id) return;
+            map.set(e.id, { ...map.get(e.id), ...e });
+          });
           appState.entries = [...map.values()];
           saveState(); renderOffice(); renderJudgeList();
           showToast('Scalono wyniki z pliku JSON.');
         }
       } catch (err) {
         showToast('Niepoprawny plik JSON.', 'error');
+      } finally {
+        ev.target.value = '';
       }
     });
 
