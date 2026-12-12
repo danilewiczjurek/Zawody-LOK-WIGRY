@@ -793,46 +793,30 @@
 
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        const barcodeDetector = ('BarcodeDetector' in window)
-          ? new BarcodeDetector({ formats: ['qr_code'] })
-          : null;
         let lastCode = '';
         let lastTime = 0;
-        let busy = false;
 
-        const tick = async () => {
+        const tick = () => {
           if (!qrStream) return;
-          if (!busy && video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
-            busy = true;
-            try {
-              let decoded = '';
-              if (barcodeDetector) {
-                try {
-                  const found = await barcodeDetector.detect(video);
-                  if (found && found.length && found[0].rawValue) decoded = found[0].rawValue;
-                } catch (_) {}
+          if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+            const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = typeof jsQR !== 'undefined'
+              ? jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })
+              : null;
+
+            if (code && code.data) {
+              const now = Date.now();
+              if (code.data !== lastCode || now - lastTime > 2500) {
+                lastCode = code.data;
+                lastTime = now;
+                if (statusEl) statusEl.textContent = 'Odczytano: ' + code.data.slice(0, 32);
+                handleDecodedOfficeQr(code.data);
+                return;
               }
-              if (!decoded && typeof jsQR !== 'undefined') {
-                const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
-                canvas.width = Math.round(video.videoWidth * scale);
-                canvas.height = Math.round(video.videoHeight * scale);
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-                if (code && code.data) decoded = code.data;
-              }
-              if (decoded) {
-                const now = Date.now();
-                if (decoded !== lastCode || now - lastTime > 2500) {
-                  lastCode = decoded;
-                  lastTime = now;
-                  if (statusEl) statusEl.textContent = 'Zeskanowano kod QR — przetwarzanie...';
-                  handleDecodedOfficeQr(decoded);
-                  return;
-                }
-              }
-            } finally {
-              busy = false;
             }
           }
           qrRafId = requestAnimationFrame(tick);
