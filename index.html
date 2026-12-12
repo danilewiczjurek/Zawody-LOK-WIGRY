@@ -244,9 +244,39 @@
           <button id="btn-close-card" class="text-xs font-semibold text-slate-500 hover:text-slate-900">Zamknij</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <!-- Kalkulator strzałów + podsumowanie -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase text-slate-500">Kalkulator przestrzelin (<span id="judge-shots-count">0</span> strz.)</span>
+            <div class="flex gap-2">
+              <button id="btn-undo-shot" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200">⌫ Cofnij strzał</button>
+              <button id="btn-clear-shots" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">Wyczyść serię</button>
+            </div>
+          </div>
+
+          <div id="judge-shots-pills" class="min-h-[38px] p-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap gap-1.5 items-center text-xs text-slate-400">
+            Kliknij wartości strzałów poniżej lub wpisz sumę ręcznie...
+          </div>
+
+          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <button type="button" data-shot="10X" class="shot-btn py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-base shadow-sm active:scale-95">10X</button>
+            <button type="button" data-shot="10" class="shot-btn py-3 rounded-xl bg-slate-900 text-white font-black text-base shadow-sm active:scale-95">10</button>
+            <button type="button" data-shot="9" class="shot-btn py-3 rounded-xl bg-slate-800 text-white font-bold text-base shadow-sm active:scale-95">9</button>
+            <button type="button" data-shot="8" class="shot-btn py-3 rounded-xl bg-slate-700 text-white font-bold text-base shadow-sm active:scale-95">8</button>
+            <button type="button" data-shot="7" class="shot-btn py-3 rounded-xl bg-slate-200 text-slate-900 font-bold text-base active:scale-95">7</button>
+            <button type="button" data-shot="6" class="shot-btn py-3 rounded-xl bg-slate-200 text-slate-900 font-bold text-base active:scale-95">6</button>
+            <button type="button" data-shot="5" class="shot-btn py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-base border border-slate-200 active:scale-95">5</button>
+            <button type="button" data-shot="4" class="shot-btn py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-base border border-slate-200 active:scale-95">4</button>
+            <button type="button" data-shot="3" class="shot-btn py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-base border border-slate-200 active:scale-95">3</button>
+            <button type="button" data-shot="2" class="shot-btn py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-base border border-slate-200 active:scale-95">2</button>
+            <button type="button" data-shot="1" class="shot-btn py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-base border border-slate-200 active:scale-95">1</button>
+            <button type="button" data-shot="0" class="shot-btn py-3 rounded-xl bg-rose-100 text-rose-800 font-bold text-base border border-rose-200 active:scale-95">0 / M</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
           <label class="text-xs font-semibold text-slate-600">Suma punktów:</label>
-          <input id="judge-score" type="number" min="0" max="600" class="w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+          <input id="judge-score" type="number" min="0" max="600" class="w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm font-black bg-emerald-50/50" />
           <label class="text-xs font-semibold text-slate-600">10X:</label>
           <input id="judge-x" type="number" min="0" max="60" class="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
         </div>
@@ -371,6 +401,7 @@
 
     let appState = loadState();
     let activeEntryId = null;
+    let activeShots = [];
     let qrStream = null;
     let qrRafId = null;
 
@@ -664,11 +695,13 @@
       const e = appState.entries.find(x => x.id === id);
       if (!e) return;
       activeEntryId = id;
+      activeShots = Array.isArray(e.shots) ? [...e.shots] : [];
       document.getElementById('judge-card').classList.remove('hidden');
       document.getElementById('judge-card-title').textContent = e.shooterName;
       document.getElementById('judge-card-sub').textContent = `${e.club} • ${e.competition} • Licencja: ${e.license || 'BRAK'}`;
       document.getElementById('judge-score').value = e.score ?? '';
       document.getElementById('judge-x').value = e.xCount ?? 0;
+      renderJudgeShots();
 
       const canvas = document.getElementById('sig-canvas');
       const ctx = canvas.getContext('2d');
@@ -677,6 +710,45 @@
         const img = new Image();
         img.onload = () => ctx.drawImage(img, 0, 0);
         img.src = e.signature;
+      }
+    }
+
+    function renderJudgeShots(recalculate = false) {
+      const pillsEl = document.getElementById('judge-shots-pills');
+      const countEl = document.getElementById('judge-shots-count');
+      if (countEl) countEl.textContent = activeShots.length;
+
+      if (!activeShots.length) {
+        pillsEl.innerHTML = 'Kliknij wartości strzałów poniżej lub wpisz sumę ręcznie...';
+      } else {
+        pillsEl.innerHTML = activeShots.map((s, idx) => {
+          const isX = s === '10X';
+          const isTen = s === '10';
+          const cls = isX
+            ? 'bg-amber-400 text-slate-950 font-black'
+            : isTen
+              ? 'bg-slate-900 text-white font-bold'
+              : s === '0'
+                ? 'bg-rose-100 text-rose-800 font-bold'
+                : 'bg-white border border-slate-300 text-slate-800 font-semibold';
+          return `<span class="px-2 py-0.5 rounded-md text-xs ${cls}" title="Strzał #${idx + 1}">${escapeHtml(s)}</span>`;
+        }).join('');
+      }
+
+      if (recalculate) {
+        if (!activeShots.length) {
+          document.getElementById('judge-score').value = '';
+          document.getElementById('judge-x').value = 0;
+        } else {
+          let sum = 0;
+          let xCnt = 0;
+          activeShots.forEach(s => {
+            if (s === '10X') { sum += 10; xCnt += 1; }
+            else { sum += Number(s) || 0; }
+          });
+          document.getElementById('judge-score').value = sum;
+          document.getElementById('judge-x').value = xCnt;
+        }
       }
     }
 
@@ -1003,6 +1075,21 @@
       }
     });
     document.getElementById('judge-search').addEventListener('input', renderJudgeList);
+    document.querySelectorAll('.shot-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeShots.push(btn.dataset.shot);
+        renderJudgeShots(true);
+      });
+    });
+    document.getElementById('btn-undo-shot').addEventListener('click', () => {
+      if (!activeShots.length) return;
+      activeShots.pop();
+      renderJudgeShots(true);
+    });
+    document.getElementById('btn-clear-shots').addEventListener('click', () => {
+      activeShots = [];
+      renderJudgeShots(true);
+    });
     document.getElementById('btn-close-card').addEventListener('click', () => document.getElementById('judge-card').classList.add('hidden'));
     document.getElementById('btn-close-entry-qr').addEventListener('click', () => {
       const m = document.getElementById('entry-qr-modal');
@@ -1014,6 +1101,7 @@
       const e = appState.entries.find(x => x.id === activeEntryId);
       if (!e) return;
       const scoreVal = document.getElementById('judge-score').value;
+      e.shots = [...activeShots];
       e.score = scoreVal === '' ? null : Number(scoreVal);
       e.xCount = Number(document.getElementById('judge-x').value || 0);
       e.signature = document.getElementById('sig-canvas').toDataURL('image/png');
