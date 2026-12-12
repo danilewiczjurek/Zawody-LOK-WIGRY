@@ -2,1418 +2,892 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#020617" />
-  <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22StrzelnicaPRO%20PZSS%22%2C%22short_name%22%3A%22StrzelnicaPRO%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%7D" />
-  <title>StrzelnicaPRO • System Obsługi Zawodów PZSS z Rejestracją QR</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StrzelnicaPRO" />
+  <link id="pwa-manifest-link" rel="manifest" />
+  <title>StrzelnicaPRO — Rejestracja, Sędziowanie QR i Komunikat PZSS</title>
+
+  <!-- Tailwind CSS (CDN) -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Biblioteka QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <!-- Skaner QR z kamery (jsQR) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
   <style>
-    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+    }
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sig-pad {
+      touch-action: none;
+      background-image: linear-gradient(to bottom, transparent 92%, #cbd5e1 92%);
+    }
     @media print {
-      @page { size: A4 portrait; margin: 12mm; }
-      body { background: #ffffff !important; color: #000000 !important; font-size: 10pt !important; }
       .no-print { display: none !important; }
-      .print-container { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; max-width: 100% !important; width: 100% !important; }
-      table { width: 100% !important; border-collapse: collapse !important; }
-      th, td { border: 1px solid #1e293b !important; padding: 4px 6px !important; color: #000000 !important; }
-      .print-signatures { page-break-inside: avoid; margin-top: 24px !important; }
+      body { background: #fff !important; }
+      .print-page { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; }
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
-  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+<body class="min-h-screen flex flex-col">
 
-  <header class="no-print bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-black text-lg">◎</div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">StrzelnicaPRO</h1>
-              <span class="text-[10px] font-mono-tech uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">OFFLINE READY</span>
-            </div>
-            <p id="header-comp-subtitle" class="text-xs text-slate-400 truncate max-w-[240px] sm:max-w-md mt-0.5">Otwarte Zawody Klubowe PZSS</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <span id="db-status-badge" class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900 border border-slate-700 px-2.5 py-1.5 rounded-lg font-mono-tech">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>Zapisano lokalnie
-          </span>
-          <button type="button" onclick="loadSampleData()" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition min-h-[38px]">Dane testowe</button>
+  <!-- Pasek górny -->
+  <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-lg">🎯</div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight">StrzelnicaPRO</h1>
+          <p id="header-meta" class="text-xs text-slate-300">Zawody PZSS • Offline + QR</p>
         </div>
       </div>
-      <nav class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <button type="button" onclick="switchTab('office')" id="tab-btn-office" class="nav-tab-btn flex-1 min-w-[135px] py-2.5 px-3 rounded-lg font-extrabold text-xs sm:text-sm transition min-h-[46px] bg-white text-slate-900 shadow-sm">1. Biuro Zawodów</button>
-        <button type="button" onclick="switchTab('qr')" id="tab-btn-qr" class="nav-tab-btn flex-1 min-w-[140px] py-2.5 px-3 rounded-lg font-bold text-xs sm:text-sm transition min-h-[46px] bg-slate-800 text-slate-300 hover:bg-slate-700">2. Rejestracja QR</button>
-        <button type="button" onclick="switchTab('judge')" id="tab-btn-judge" class="nav-tab-btn flex-1 min-w-[145px] py-2.5 px-3 rounded-lg font-bold text-xs sm:text-sm transition min-h-[46px] bg-slate-800 text-slate-300 hover:bg-slate-700">3. Panel Sędziego</button>
-        <button type="button" onclick="switchTab('results')" id="tab-btn-results" class="nav-tab-btn flex-1 min-w-[160px] py-2.5 px-3 rounded-lg font-bold text-xs sm:text-sm transition min-h-[46px] bg-slate-800 text-slate-300 hover:bg-slate-700">4. Wyniki i Komunikat</button>
-        <button type="button" onclick="switchTab('sync')" id="tab-btn-sync" class="nav-tab-btn flex-1 min-w-[135px] py-2.5 px-3 rounded-lg font-bold text-xs sm:text-sm transition min-h-[46px] bg-slate-800 text-slate-300 hover:bg-slate-700">5. Sync / Backup</button>
+      <nav class="flex flex-wrap gap-1.5" id="main-tabs">
+        <button data-tab="office" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950">1. Biuro Zawodów</button>
+        <button data-tab="qr" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">2. Rejestracja QR</button>
+        <button data-tab="judge" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">3. Panel Sędziego</button>
+        <button data-tab="results" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">4. Wyniki i Komunikat</button>
+        <button data-tab="sync" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">5. Sync / Backup</button>
       </nav>
     </div>
   </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
-    <section id="view-office" class="space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 space-y-6">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-              <h2 class="font-extrabold text-slate-900 text-base">Metadane Zawodów (Komunikat PZSS)</h2>
-              <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Auto-zapis</span>
-            </div>
-            <div class="space-y-3 text-sm">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Nazwa zawodów</label>
-                <input type="text" id="meta-name" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Data zawodów</label>
-                  <input type="date" id="meta-date" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Miejsce (Strzelnica)</label>
-                  <input type="text" id="meta-location" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Organizator (Klub)</label>
-                <input type="text" id="meta-organizer" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-              </div>
+  <!-- Główna zawartość -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
 
-              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <label class="font-bold text-slate-800 text-xs">Sędzia Główny</label>
-                  <div class="inline-flex rounded-md bg-slate-200 p-0.5 text-[11px]">
-                    <button type="button" id="chief-mode-btn-pzss" onclick="setJudgeMetaMode('chiefJudge', 'pzss')" class="px-2 py-1 rounded font-extrabold bg-white text-slate-900">Z licencją PZSS</button>
-                    <button type="button" id="chief-mode-btn-club" onclick="setJudgeMetaMode('chiefJudge', 'club')" class="px-2 py-1 rounded font-semibold text-slate-600">Bez licencji / Klubowy</button>
-                  </div>
-                </div>
-                <div id="chief-judge-inputs" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="text" id="meta-chief-judge" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-medium bg-white" placeholder="Imię i nazwisko" />
-                  <input type="text" id="meta-chief-judge-lic" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-tech text-xs bg-white" placeholder="Nr licencji / klasa (opcjonalnie)" />
-                </div>
-              </div>
-
-              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <label class="font-bold text-slate-800 text-xs">Przewodniczący Komisji RTS</label>
-                  <div class="inline-flex rounded-md bg-slate-200 p-0.5 text-[11px]">
-                    <button type="button" id="director-mode-btn-pzss" onclick="setJudgeMetaMode('director', 'pzss')" class="px-2 py-1 rounded font-extrabold bg-white text-slate-900">Z licencją PZSS</button>
-                    <button type="button" id="director-mode-btn-club" onclick="setJudgeMetaMode('director', 'club')" class="px-2 py-1 rounded font-semibold text-slate-600">Bez licencji / Klubowy</button>
-                  </div>
-                </div>
-                <div id="director-inputs" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="text" id="meta-director" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-medium bg-white" placeholder="Imię i nazwisko" />
-                  <input type="text" id="meta-director-lic" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-tech text-xs bg-white" placeholder="Nr licencji / klasa (opcjonalnie)" />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Sędziowie stanowiskowi (opcjonalnie)</label>
-                  <input type="text" id="meta-range-judges" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Obserwator PZSS / WZSS (opcjonalnie)</label>
-                  <input type="text" id="meta-observer" oninput="updateMetadata()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-              </div>
-            </div>
+    <!-- 1. BIURO ZAWODÓW -->
+    <section id="tab-office" class="tab-panel space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">Metadane zawodów</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nazwa zawodów</label>
+            <input id="meta-name" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" placeholder="np. Zawody Strzeleckie o Puchar Prezesa" />
           </div>
-
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-            <h3 class="font-extrabold text-slate-900 text-base border-b border-slate-200 pb-3 mb-4">Konkurencje strzeleckie</h3>
-            <form onsubmit="addCompetition(event)" class="space-y-3 mb-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Pełna nazwa konkurencji</label>
-                  <input type="text" id="new-comp-name" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium bg-white" placeholder="np. Psp 10" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Skrót (QR)</label>
-                  <input type="text" id="new-comp-code" required maxlength="10" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-tech font-bold uppercase bg-white" placeholder="PSP10" />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Liczba strzałów</label>
-                  <input type="number" id="new-comp-shots" value="10" min="1" max="60" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-tech font-bold bg-white" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">Maks. pkt / strzał</label>
-                  <input type="number" id="new-comp-max-shot" value="10" min="1" max="10" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-tech font-bold bg-white" />
-                </div>
-              </div>
-              <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition min-h-[44px]">+ Dodaj konkurencję</button>
-            </form>
-            <div id="competitions-list" class="space-y-2"></div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data</label>
+            <input id="meta-date" type="date" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Strzelnica / Organizator</label>
+            <input id="meta-club" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" placeholder="np. KS Strzelec" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sędzia Główny</label>
+            <input id="meta-chief" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Przewodniczący RTS</label>
+            <input id="meta-rts" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Obserwator PZSS/WZSS</label>
+            <input id="meta-observer" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
           </div>
         </div>
+        <button id="btn-save-meta" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Zapisz metadane</button>
+      </div>
 
-        <div class="lg:col-span-7 space-y-6">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
-              <h2 class="font-extrabold text-slate-900 text-base">Rejestracja Zawodnika (Ręczna)</h2>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="openJudgeManualRegModal()" class="text-xs font-extrabold px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200">+ Wielostart</button>
-                <button type="button" onclick="switchTab('qr')" class="text-xs font-extrabold px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200">📷 QR</button>
-                <button type="button" onclick="openBulkImportModal()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">Import CSV</button>
-              </div>
-            </div>
-            <form onsubmit="addEntry(event)" class="space-y-3 text-sm">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Imię i nazwisko *</label>
-                  <input type="text" id="reg-name" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Klub macierzysty *</label>
-                  <input type="text" id="reg-club" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-medium" />
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                <div class="sm:col-span-2">
-                  <label class="block font-bold text-slate-700 mb-1">Nr licencji PZSS <span class="font-normal text-slate-400">(opcjonalnie)</span></label>
-                  <input type="text" id="reg-license" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono-tech font-medium disabled:bg-slate-100" />
-                </div>
-                <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 cursor-pointer min-h-[44px]">
-                  <input type="checkbox" id="reg-no-license" onchange="toggleNoLicense(this)" class="w-4 h-4 accent-slate-900" />
-                  <span class="font-semibold text-slate-700 text-xs">Bez licencji</span>
-                </label>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div class="sm:col-span-2">
-                  <label class="block font-bold text-slate-700 mb-1">Konkurencja *</label>
-                  <select id="reg-comp" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-semibold bg-white"></select>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Zmiana</label>
-                  <input type="number" id="reg-shift" value="1" min="1" max="30" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono-tech font-bold" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Stanowisko</label>
-                  <input type="number" id="reg-lane" value="1" min="1" max="50" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-mono-tech font-bold" />
-                </div>
-              </div>
-              <button type="submit" class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition min-h-[48px]">+ Zapisz zawodnika na listę startową</button>
-            </form>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-slate-900">Konkurencje</h2>
+          <div class="flex gap-2">
+            <input id="comp-code" type="text" placeholder="Kod (np. PSP10)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-32 uppercase" />
+            <input id="comp-name" type="text" placeholder="Nazwa konkurencji" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-56" />
+            <button id="btn-add-comp" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400">+ Dodaj</button>
           </div>
+        </div>
+        <div id="comp-list" class="flex flex-wrap gap-2"></div>
+      </div>
 
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
-              <h3 class="font-extrabold text-slate-900 text-base">Lista Startowa (<span id="entries-count-badge">0</span>)</h3>
-              <input type="text" id="office-search" oninput="renderEntriesList()" placeholder="Szukaj..." class="w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium" />
-            </div>
-            <div id="office-entries-list" class="space-y-2 max-h-[480px] overflow-y-auto pr-1"></div>
-          </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">Lista startowa (<span id="entries-count">0</span>)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="entry-name" type="text" placeholder="Imię i nazwisko" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <input id="entry-club" type="text" placeholder="Klub" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <input id="entry-lic" type="text" placeholder="Nr licencji (lub BRAK)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <select id="entry-comp" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <button id="btn-add-entry" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500">+ Dopisz zawodnika</button>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                <th class="py-2 pr-3">Zawodnik</th>
+                <th class="py-2 pr-3">Klub</th>
+                <th class="py-2 pr-3">Licencja</th>
+                <th class="py-2 pr-3">Konkurencja</th>
+                <th class="py-2 pr-3">Zm / St</th>
+                <th class="py-2 pr-3">Wynik</th>
+                <th class="py-2 text-right">Akcje</th>
+              </tr>
+            </thead>
+            <tbody id="entries-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <section id="view-qr" class="hidden space-y-5">
-      <div class="bg-slate-900 text-white rounded-xl p-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <button type="button" onclick="switchQrSubView('self')" id="qr-sub-btn-self" class="py-3 px-4 rounded-lg font-extrabold text-xs sm:text-sm bg-emerald-600 text-white min-h-[46px]">📱 A. Formularz Zawodnika (QR)</button>
-        <button type="button" onclick="switchQrSubView('poster')" id="qr-sub-btn-poster" class="py-3 px-4 rounded-lg font-bold text-xs sm:text-sm bg-slate-800 text-slate-300 min-h-[46px]">🌐 B. QR na stronę klubu</button>
-        <button type="button" onclick="switchQrSubView('scanner')" id="qr-sub-btn-scanner" class="py-3 px-4 rounded-lg font-bold text-xs sm:text-sm bg-slate-800 text-slate-300 min-h-[46px]">📷 C. Skaner Biura</button>
-      </div>
-
-      <div id="qr-sub-self" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 sm:p-6">
-          <h3 class="font-extrabold text-slate-900 text-lg mb-3">Karta Zgłoszeniowa Zawodnika</h3>
-          <form onsubmit="generateShooterRegistrationQr(event)" class="space-y-3 text-sm">
-            <input type="text" id="self-name" required class="w-full rounded-lg border-2 border-slate-300 px-3.5 py-2.5 font-bold" placeholder="Imię i nazwisko *" />
-            <input type="text" id="self-club" required class="w-full rounded-lg border-2 border-slate-300 px-3.5 py-2.5 font-semibold" placeholder="Klub macierzysty *" />
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-              <input type="text" id="self-license" class="sm:col-span-2 w-full rounded-lg border-2 border-slate-300 px-3.5 py-2.5 font-mono-tech font-bold disabled:bg-slate-100" placeholder="Nr licencji PZSS (opcjonalnie)" />
-              <label class="flex items-center gap-2 bg-slate-50 border-2 border-slate-200 rounded-lg px-3 py-2.5 cursor-pointer">
-                <input type="checkbox" id="self-no-license" onchange="toggleSelfNoLicense(this)" class="w-4 h-4 accent-slate-900" />
-                <span class="font-bold text-xs">Bez licencji</span>
+    <!-- 2. REJESTRACJA QR -->
+    <section id="tab-qr" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- A. Formularz zawodnika -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <h2 class="text-lg font-bold text-slate-900">A. Formularz Zawodnika (QR)</h2>
+          <div class="space-y-3">
+            <input id="qr-name" type="text" placeholder="Imię i nazwisko" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <input id="qr-club" type="text" placeholder="Klub / Miasto" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <div class="flex items-center gap-3">
+              <input id="qr-lic" type="text" placeholder="Nr licencji PZSS" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <label class="flex items-center gap-1.5 text-sm text-slate-700 select-none">
+                <input id="qr-no-lic" type="checkbox" class="rounded" />
+                Bez licencji
               </label>
             </div>
-            <div id="self-competitions-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-            <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base min-h-[52px]">Generuj mój kod QR</button>
-          </form>
-        </div>
-        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 sm:p-6 flex flex-col items-center justify-center text-center">
-          <div id="self-qr-empty" class="py-12 text-slate-500 text-sm">Wypełnij formularz obok, aby wygenerować kod QR.</div>
-          <div id="self-qr-result" class="hidden flex flex-col items-center space-y-3">
-            <div class="p-4 bg-white rounded-2xl border-4 border-slate-900 inline-block"><div id="self-qrcode-container"></div></div>
-            <button type="button" onclick="downloadSelfQrPng()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-extrabold text-xs sm:text-sm">💾 Zapisz QR (PNG)</button>
-            <div id="self-qr-summary" class="bg-slate-50 border border-slate-200 rounded-xl p-3 w-full max-w-sm text-left text-xs"></div>
-          </div>
-        </div>
-      </div>
-
-      <div id="qr-sub-poster" class="hidden">
-        <div class="bg-white rounded-xl border border-slate-200 p-6 max-w-2xl mx-auto text-center space-y-4">
-          <h3 id="poster-comp-title" class="text-xl font-black text-slate-900">Rejestracja na Zawody</h3>
-          <div class="p-5 bg-white rounded-2xl border-4 border-slate-900 inline-block"><div id="poster-qrcode-container"></div></div>
-          <p id="poster-comp-list" class="text-xs text-slate-600 font-mono-tech"></p>
-          <div class="flex justify-center gap-3">
-            <button type="button" onclick="copyPosterLink()" class="px-4 py-2.5 rounded-lg bg-slate-200 text-slate-900 font-bold text-xs sm:text-sm">Kopiuj link</button>
-            <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-lg bg-slate-900 text-white font-extrabold text-xs sm:text-sm">Drukuj plakat QR</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="qr-sub-scanner" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-            <h3 class="font-extrabold text-slate-900 text-base">Skaner Kodów QR Biura</h3>
-            <span id="qr-scanner-status-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Kamera wyłączona</span>
-          </div>
-          <div class="relative rounded-xl overflow-hidden bg-slate-950 min-h-[240px] flex items-center justify-center">
-            <div id="office-qr-reader" class="w-full"></div>
-            <div id="office-qr-placeholder" class="text-center p-6 text-slate-400 text-xs">Kliknij „Uruchom kamerę” lub wczytaj zdjęcie.</div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <select id="office-camera-select" class="rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold bg-white">
-              <option value="environment">Kamera tylna</option>
-              <option value="user">Kamera przednia</option>
-            </select>
-            <button type="button" onclick="startOfficeScanner()" class="py-2.5 px-4 rounded-lg bg-emerald-600 text-white font-extrabold text-xs sm:text-sm">▶ Uruchom kamerę</button>
-            <button type="button" onclick="stopOfficeScanner()" class="py-2.5 px-4 rounded-lg bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm">■ Zatrzymaj</button>
-          </div>
-          <label class="cursor-pointer flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 text-xs font-extrabold text-slate-700">
-            <span>📁 Skanuj QR ze zdjęcia</span>
-            <input type="file" accept="image/*" onchange="scanQrFromImageFile(event)" class="hidden" />
-          </label>
-          <div id="qr-file-reader-hidden" class="hidden"></div>
-          <div class="flex gap-2">
-            <input type="text" id="manual-qr-payload" placeholder="PZSS1|Jan Kowalski|Klub||PSP10" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-tech" />
-            <button type="button" onclick="processManualQrPayload()" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold text-xs">Wczytaj</button>
-          </div>
-        </div>
-        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Domyślna zmiana</label>
-              <select id="qr-default-shift" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-bold bg-white">
-                <option value="1">Zmiana 1</option><option value="2">Zmiana 2</option><option value="3">Zmiana 3</option>
-              </select>
+              <p class="text-xs font-semibold text-slate-600 mb-1.5">Wybierz konkurencje:</p>
+              <div id="qr-comp-checkboxes" class="flex flex-wrap gap-2"></div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Liczba stanowisk</label>
-              <input type="number" id="qr-max-lanes" value="10" min="1" max="30" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-tech font-bold" />
-            </div>
+            <button id="btn-gen-qr" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400">Generuj mój kod QR</button>
           </div>
-          <h4 class="font-extrabold text-sm text-slate-900 pt-2">Ostatnie skany</h4>
-          <div id="qr-scan-history" class="space-y-2 max-h-[300px] overflow-y-auto text-xs text-slate-500">Brak skanów.</div>
+
+          <div id="self-qr-empty" class="border border-dashed border-slate-300 rounded-xl p-6 text-center text-sm text-slate-500">
+            Wypełnij formularz obok i kliknij „Generuj mój kod QR”.
+          </div>
+          <div id="self-qr-result" class="hidden border border-slate-200 rounded-xl p-4 flex flex-col items-center gap-3 bg-slate-50">
+            <div id="self-qrcode-container" class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-center"></div>
+            <p id="self-qr-summary" class="text-xs text-center text-slate-700"></p>
+          </div>
+        </div>
+
+        <!-- B. QR na stronę klubu / plakat -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 flex flex-col items-center text-center">
+          <h2 class="text-lg font-bold text-slate-900">B. QR na stronę klubu / plakat</h2>
+          <p id="poster-comp-title" class="text-sm font-semibold text-slate-700">Rejestracja na Zawody</p>
+          <div id="poster-qrcode-container" class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-center"></div>
+          <p class="text-xs text-slate-500">Konkurencje: <span id="poster-comp-list" class="font-semibold text-slate-700"></span></p>
+          <button id="btn-refresh-poster-qr" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Odśwież QR plakatu</button>
         </div>
       </div>
     </section>
 
-    <section id="view-judge" class="hidden space-y-4">
-      <div class="bg-slate-900 text-white rounded-xl p-4 shadow-md">
-        <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-          <h2 class="font-extrabold text-base sm:text-lg">Stanowisko Sędziowskie • Ocena Tarcz</h2>
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="cursor-pointer px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs sm:text-sm">
-              <span>📥 Wczytaj listę</span>
-              <input type="file" accept=".json,application/json" onchange="handleImportJsonFile(event)" class="hidden" />
-            </label>
-            <button type="button" onclick="openJudgeQrScannerModal()" class="px-3.5 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs sm:text-sm">📷 Skanuj QR</button>
-            <button type="button" onclick="openJudgeManualRegModal()" class="px-3.5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm">➕ Dodaj ręcznie</button>
-            <span id="judge-progress-badge" class="text-xs font-mono-tech font-bold bg-slate-800 border border-slate-700 px-2.5 py-2.5 rounded-md text-amber-300">0 / 0 zatw.</span>
+    <!-- 3. PANEL SĘDZIEGO -->
+    <section id="tab-judge" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-bold text-slate-900">Panel Sędziego</h2>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-scan-qr" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm hover:bg-amber-300">📷 Skanuj QR</button>
+            <button id="btn-stop-qr" class="hidden px-4 py-2 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-500">⏹ Zatrzymaj kamerę</button>
           </div>
         </div>
-        <div class="relative mb-3">
-          <input type="text" id="judge-search-input" oninput="renderJudgeCards()" placeholder="🔍 Wpisz nazwisko, klub lub nr licencji..." class="w-full rounded-xl bg-white text-slate-900 px-4 py-3 text-sm sm:text-base font-bold" />
-          <button type="button" id="judge-search-clear-btn" onclick="clearJudgeSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-slate-200 text-slate-700 font-extrabold text-sm">✕</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <select id="judge-filter-comp" onchange="renderJudgeCards()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-3 py-2.5 text-sm font-bold"><option value="all">Wszystkie konkurencje</option></select>
-          <select id="judge-filter-shift" onchange="renderJudgeCards()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-3 py-2.5 text-sm font-bold"><option value="all">Wszystkie zmiany</option></select>
-          <select id="judge-filter-status" onchange="renderJudgeCards()" class="rounded-lg bg-slate-800 border border-slate-700 text-white px-3 py-2.5 text-sm font-bold">
-            <option value="all">Wszystkie karty</option>
-            <option value="pending">Do oceny</option>
-            <option value="scored">Ocenione</option>
-          </select>
-        </div>
-      </div>
-      <div id="judge-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
-    </section>
 
-    <section id="view-results" class="hidden space-y-5">
-      <div class="no-print bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-end justify-between gap-4">
-        <div class="flex flex-wrap items-end gap-3">
-          <select id="results-comp-select" onchange="renderResultsView()" class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white"></select>
-          <select id="results-category-select" onchange="renderResultsView()" class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
-            <option value="open">Open (Wszyscy)</option>
-            <option value="pzss">Tylko z licencją PZSS</option>
-            <option value="amateur">Bez licencji</option>
-          </select>
-          <label class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-xs font-bold">
-            <input type="checkbox" id="results-show-license-col" checked onchange="renderResultsView()" class="w-4 h-4 accent-slate-900" />
-            <span>Kolumna licencji PZSS</span>
-          </label>
+        <!-- Podgląd kamery QR -->
+        <div id="qr-scanner-box" class="hidden rounded-xl overflow-hidden bg-slate-950 p-3 space-y-2">
+          <video id="qr-video" class="w-full max-h-72 rounded-lg mx-auto" playsinline></video>
+          <p id="qr-scan-status" class="text-xs text-center text-amber-300">Skieruj aparat na kod QR zawodnika...</p>
         </div>
-        <div class="flex gap-2">
-          <button type="button" onclick="exportResultsCsv()" class="px-4 py-2.5 rounded-lg bg-slate-100 border border-slate-300 font-bold text-sm">Eksport CSV</button>
-          <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-lg bg-slate-900 text-white font-extrabold text-sm">Drukuj / PDF</button>
-        </div>
+
+        <input id="judge-search" type="text" placeholder="🔍 Wpisz nazwisko, klub lub nr licencji..." class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm" />
+        <div id="judge-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
-      <div class="print-container bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-4xl mx-auto">
-        <div class="border-b-2 border-slate-900 pb-4 mb-5 flex flex-wrap justify-between gap-4">
+
+      <!-- Karta oceniania -->
+      <div id="judge-card" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
-            <p class="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">Komunikat Klasyfikacyjny</p>
-            <h2 id="proto-comp-title" class="text-xl sm:text-2xl font-black text-slate-900">Zawody Strzeleckie</h2>
-            <h3 id="proto-discipline-name" class="font-extrabold text-base text-slate-700 mt-1">Konkurencja</h3>
+            <h3 id="judge-card-title" class="text-lg font-bold text-slate-900"></h3>
+            <p id="judge-card-sub" class="text-xs text-slate-500"></p>
           </div>
-          <div class="text-xs text-slate-700 space-y-0.5">
-            <p><strong>Data:</strong> <span id="proto-date">-</span></p>
-            <p><strong>Miejsce:</strong> <span id="proto-location">-</span></p>
-            <p><strong>Organizator:</strong> <span id="proto-organizer">-</span></p>
-            <p><span id="proto-category-badge" class="font-bold">Open</span></p>
+          <button id="btn-close-card" class="text-xs font-semibold text-slate-500 hover:text-slate-900">Zamknij</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="text-xs font-semibold text-slate-600">Suma punktów:</label>
+          <input id="judge-score" type="number" min="0" max="600" class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" />
+          <label class="text-xs font-semibold text-slate-600">10X:</label>
+          <input id="judge-x" type="number" min="0" max="60" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-600">Podpis zawodnika (palcem lub myszką)</label>
+            <button id="btn-clear-sig" type="button" class="text-xs text-rose-600 font-semibold">Wyczyść podpis</button>
+          </div>
+          <canvas id="sig-canvas" width="500" height="140" class="sig-pad w-full rounded-xl border border-slate-300 bg-slate-50"></canvas>
+        </div>
+
+        <button id="btn-save-score" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500">✓ Zatwierdź wynik i podpis</button>
+      </div>
+    </section>
+
+    <!-- 4. WYNIKI I KOMUNIKAT -->
+    <section id="tab-results" class="tab-panel hidden space-y-6">
+      <div class="print-page bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <div class="no-print flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <select id="results-comp" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+            <select id="results-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="all">Open (wszyscy)</option>
+              <option value="licensed">Tylko z licencją PZSS</option>
+              <option value="amateur">Amatorzy / Bez licencji</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-export-csv" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200">Eksport CSV</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Drukuj / Zapisz PDF</button>
           </div>
         </div>
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="bg-slate-900 text-white text-xs uppercase">
-              <th class="py-2.5 px-3 w-12 text-center">M-ce</th>
-              <th class="py-2.5 px-3">Nazwisko i Imię</th>
-              <th class="py-2.5 px-3">Klub</th>
-              <th id="results-th-license" class="py-2.5 px-3">Nr licencji PZSS</th>
-              <th class="py-2.5 px-3 text-center">10X</th>
-              <th class="py-2.5 px-3 text-right">Wynik</th>
-              <th class="py-2.5 px-3 text-center no-print">Status</th>
-            </tr>
-          </thead>
-          <tbody id="results-table-body" class="divide-y divide-slate-200"></tbody>
-        </table>
-        <p id="proto-range-judges-row" class="hidden mt-4 text-xs text-slate-600"><strong>Sędziowie stanowiskowi:</strong> <span id="proto-range-judges"></span></p>
-        <div class="print-signatures grid grid-cols-1 sm:grid-cols-3 gap-6 mt-8 pt-6">
-          <div class="border-t border-slate-800 pt-2 text-center">
-            <p id="proto-sig-director" class="font-bold text-xs"></p>
-            <p id="proto-sig-director-lic" class="text-[10px] font-mono-tech text-slate-600"></p>
-            <p class="text-[11px] text-slate-500">Przewodniczący Komisji RTS</p>
-          </div>
-          <div class="border-t border-slate-800 pt-2 text-center">
-            <p id="proto-sig-judge" class="font-bold text-xs"></p>
-            <p id="proto-sig-judge-lic" class="text-[10px] font-mono-tech text-slate-600"></p>
-            <p class="text-[11px] text-slate-500">Sędzia Główny Zawodów</p>
-          </div>
-          <div class="border-t border-slate-800 pt-2 text-center">
-            <p id="proto-sig-observer" class="font-bold text-xs"></p>
-            <p class="text-[11px] text-slate-500">Obserwator PZSS / WZSS</p>
-          </div>
+
+        <div class="text-center border-b border-slate-200 pb-4">
+          <h2 id="print-title" class="text-xl font-black uppercase text-slate-900">Komunikat Klasyfikacyjny</h2>
+          <p id="print-meta" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-slate-900 text-xs uppercase">
+                <th class="py-2 pr-3">Msc</th>
+                <th class="py-2 pr-3">Zawodnik</th>
+                <th class="py-2 pr-3">Klub</th>
+                <th class="py-2 pr-3">Licencja</th>
+                <th class="py-2 pr-3 text-right">10X</th>
+                <th class="py-2 text-right">Wynik</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <section id="view-sync" class="hidden space-y-6">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h2 class="font-extrabold text-slate-900 text-base border-b pb-2">1. Eksport danych</h2>
-          <button type="button" onclick="exportFullDatabaseJson()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-extrabold text-sm">Pobierz pełną bazę (.json)</button>
-          <button type="button" onclick="exportScoredOnlyJson()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm">Eksportuj paczkę wyników sędziego (.json)</button>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h2 class="font-extrabold text-slate-900 text-base border-b pb-2">2. Import i scalanie (Merge)</h2>
-          <label class="w-full cursor-pointer flex items-center justify-center py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">
-            <span>Wybierz plik .json i Scal wyniki</span>
-            <input type="file" accept=".json,application/json" onchange="handleImportJsonFile(event)" class="hidden" />
+    <!-- 5. SYNC / BACKUP -->
+    <section id="tab-sync" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">Synchronizacja i kopia zapasowa (.json)</h2>
+        <div class="flex flex-wrap gap-3">
+          <button id="btn-export-json" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Pobierz pełną bazę (.json)</button>
+          <label class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400 cursor-pointer">
+            Scal wyniki z pliku (.json)
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
           </label>
-          <button type="button" onclick="resetAllData()" class="w-full py-2.5 rounded-lg bg-red-50 text-red-700 font-bold text-xs border border-red-200">Wyczyść całą pamięć</button>
         </div>
+        <div id="qr-scan-history" class="text-xs text-slate-500 space-y-1"></div>
       </div>
     </section>
+
   </main>
 
-  <!-- Modale -->
-  <div id="scoring-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 p-2 sm:p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden my-auto">
-      <div class="bg-slate-900 text-white p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <span id="modal-lane-badge" class="text-[11px] font-mono-tech font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950">ZM 1 • ST 1</span>
-            <h3 id="modal-shooter-name" class="font-extrabold text-lg sm:text-xl mt-1">Zawodnik</h3>
-            <p id="modal-comp-info" class="text-xs text-slate-300"></p>
-          </div>
-          <button type="button" onclick="closeScoringModal()" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-black">✕</button>
-        </div>
-        <div id="modal-shooter-comps-bar" class="hidden mt-3 pt-2 border-t border-slate-800 flex gap-1.5 overflow-x-auto no-scrollbar"></div>
-      </div>
-      <div class="p-4 sm:p-5 space-y-4 max-h-[82vh] overflow-y-auto">
-        <div class="grid grid-cols-3 gap-2.5 bg-slate-100 p-3 rounded-xl border items-center">
-          <div><span class="block text-[10px] font-bold text-slate-500">Suma pkt</span><span id="modal-total-display" class="font-mono-tech font-black text-2xl sm:text-3xl">0</span></div>
-          <div><span class="block text-[10px] font-bold text-slate-500">10X</span><span id="modal-tensx-display" class="font-mono-tech font-extrabold text-xl text-amber-600">0</span></div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-1">Status</label>
-            <select id="modal-special-status" onchange="recalculateModalScore()" class="w-full rounded-lg border bg-white px-2 py-1.5 text-xs font-extrabold">
-              <option value="OK">OK</option><option value="DNS">DNS</option><option value="DNF">DNF</option><option value="DSQ">DSQ</option>
-            </select>
-          </div>
-        </div>
-        <div class="flex items-center justify-between">
-          <div class="inline-flex rounded-lg bg-slate-200 p-1">
-            <button type="button" id="mode-btn-shots" onclick="setScoringMode('shots')" class="px-3 py-1.5 rounded-md text-xs font-extrabold bg-white">Przestrzeliny</button>
-            <button type="button" id="mode-btn-manual" onclick="setScoringMode('manual')" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-600">Suma z tarczy</button>
-          </div>
-          <span id="modal-shots-progress" class="font-mono-tech text-xs font-extrabold">0 / 10</span>
-        </div>
-        <div id="scoring-panel-shots" class="space-y-3">
-          <div id="modal-shots-pills" class="min-h-[42px] p-2 rounded-xl bg-slate-50 border flex flex-wrap gap-1.5"></div>
-          <div class="grid grid-cols-4 gap-2">
-            <button type="button" onclick="addShotValue(10,true)" class="py-3.5 rounded-xl bg-amber-400 text-slate-950 font-mono-tech font-black">10X</button>
-            <button type="button" onclick="addShotValue(10,false)" class="py-3.5 rounded-xl bg-slate-900 text-white font-mono-tech font-black">10</button>
-            <button type="button" onclick="addShotValue(9,false)" class="py-3.5 rounded-xl bg-slate-800 text-white font-mono-tech font-extrabold">9</button>
-            <button type="button" onclick="addShotValue(8,false)" class="py-3.5 rounded-xl bg-slate-700 text-white font-mono-tech font-extrabold">8</button>
-            <button type="button" onclick="addShotValue(7,false)" class="py-3.5 rounded-xl bg-slate-200 font-mono-tech font-extrabold">7</button>
-            <button type="button" onclick="addShotValue(6,false)" class="py-3.5 rounded-xl bg-slate-200 font-mono-tech font-extrabold">6</button>
-            <button type="button" onclick="addShotValue(5,false)" class="py-3.5 rounded-xl bg-slate-200 font-mono-tech font-extrabold">5</button>
-            <button type="button" onclick="addShotValue(4,false)" class="py-3.5 rounded-xl bg-slate-200 font-mono-tech font-extrabold">4</button>
-            <button type="button" onclick="addShotValue(3,false)" class="py-3.5 rounded-xl bg-slate-100 border font-mono-tech font-bold">3</button>
-            <button type="button" onclick="addShotValue(2,false)" class="py-3.5 rounded-xl bg-slate-100 border font-mono-tech font-bold">2</button>
-            <button type="button" onclick="addShotValue(1,false)" class="py-3.5 rounded-xl bg-slate-100 border font-mono-tech font-bold">1</button>
-            <button type="button" onclick="addShotValue(0,false)" class="py-3.5 rounded-xl bg-red-100 text-red-900 border border-red-300 font-mono-tech font-extrabold">0/M</button>
-          </div>
-          <div class="flex gap-2">
-            <button type="button" onclick="undoLastShot()" class="flex-1 py-2.5 rounded-lg bg-slate-200 font-bold text-xs">⌫ Cofnij</button>
-            <button type="button" onclick="clearAllShots()" class="px-4 py-2.5 rounded-lg bg-red-50 text-red-700 font-bold text-xs border border-red-200">Wyczyść</button>
-          </div>
-        </div>
-        <div id="scoring-panel-manual" class="hidden grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border">
-          <input type="number" id="manual-total-input" oninput="recalculateModalScore()" min="0" max="600" placeholder="Suma pkt" class="rounded-lg border-2 px-3 py-2 font-mono-tech font-black text-xl bg-white" />
-          <input type="number" id="manual-tensx-input" oninput="recalculateModalScore()" min="0" max="60" placeholder="10X" class="rounded-lg border-2 px-3 py-2 font-mono-tech font-black text-xl bg-white" />
-        </div>
-        <div class="space-y-1">
-          <div class="flex justify-between"><label class="text-xs font-extrabold">Podpis zawodnika</label><button type="button" onclick="clearSignatureCanvas()" class="text-xs font-bold underline">Wyczyść</button></div>
-          <div class="relative rounded-xl border-2 border-dashed border-slate-400 bg-slate-50 h-28">
-            <canvas id="signature-canvas" class="w-full h-full touch-none"></canvas>
-            <span id="signature-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">Podpisz palcem...</span>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button type="button" onclick="saveEntryScore(false)" class="py-3 rounded-xl bg-slate-200 font-extrabold text-xs sm:text-sm">Zapisz roboczy</button>
-          <button type="button" onclick="saveEntryScore(true)" class="py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-xs sm:text-sm">✓ Zatwierdź z podpisem</button>
-        </div>
-      </div>
+  <!-- Modal QR karty -->
+  <div id="entry-qr-modal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 text-center space-y-3 shadow-xl">
+      <h3 class="font-bold text-slate-900">Karta startowa QR</h3>
+      <div id="entry-qr-container" class="flex justify-center p-2 bg-slate-50 rounded-xl"></div>
+      <p id="entry-qr-details" class="text-xs text-slate-600"></p>
+      <button id="btn-close-entry-qr" class="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Zamknij</button>
     </div>
   </div>
 
-  <div id="bulk-import-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-4">
-      <div class="flex justify-between border-b pb-2"><h3 class="font-extrabold text-base">Import CSV</h3><button type="button" onclick="closeBulkImportModal()">✕</button></div>
-      <select id="bulk-import-comp" class="w-full rounded-lg border px-3 py-2 text-sm font-bold bg-white"></select>
-      <textarea id="bulk-import-textarea" rows="6" class="w-full rounded-lg border p-3 font-mono-tech text-xs" placeholder="Jan Kowalski; KS Kaliber; L-123/2026; 1; 1"></textarea>
-      <div class="flex justify-end gap-2">
-        <button type="button" onclick="closeBulkImportModal()" class="px-4 py-2 rounded-lg bg-slate-200 font-bold text-xs">Anuluj</button>
-        <button type="button" onclick="processBulkImport()" class="px-5 py-2 rounded-lg bg-emerald-600 text-white font-extrabold text-xs">Importuj</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="entry-qr-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-6 text-center space-y-4">
-      <div class="flex justify-between border-b pb-2"><h3 class="font-extrabold text-sm">Karta Startowa QR</h3><button type="button" onclick="closeEntryQrModal()">✕</button></div>
-      <div class="p-4 bg-white rounded-xl border-2 border-slate-900 inline-block"><div id="entry-qr-container"></div></div>
-      <div id="entry-qr-details" class="text-xs text-slate-600"></div>
-      <button type="button" onclick="closeEntryQrModal()" class="w-full py-2.5 rounded-lg bg-slate-900 text-white font-bold text-xs">Zamknij</button>
-    </div>
-  </div>
-
-  <div id="judge-qr-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4">
-      <div class="flex justify-between border-b pb-2"><h3 class="font-extrabold text-base">Skanuj QR zawodnika</h3><button type="button" onclick="closeJudgeQrScannerModal()">✕</button></div>
-      <div class="rounded-xl overflow-hidden bg-slate-950 min-h-[240px]"><div id="judge-qr-reader" class="w-full"></div></div>
-      <label class="w-full cursor-pointer flex items-center justify-center py-2.5 px-4 rounded-xl border-2 border-dashed bg-slate-50 text-xs font-extrabold">
-        <span>📁 Wczytaj QR ze zdjęcia</span>
-        <input type="file" accept="image/*" onchange="scanJudgeQrFromFile(event)" class="hidden" />
-      </label>
-      <div id="judge-qr-file-hidden" class="hidden"></div>
-    </div>
-  </div>
-
-  <div id="judge-manual-reg-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden my-auto">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
-        <h3 class="font-extrabold text-base">Rejestracja zawodnika (Ręczna)</h3>
-        <button type="button" onclick="closeJudgeManualRegModal()" class="w-9 h-9 rounded-lg bg-slate-800 font-black">✕</button>
-      </div>
-      <form id="judge-manual-reg-form" onsubmit="submitJudgeManualReg(event, true)" class="p-4 sm:p-5 space-y-3 text-sm max-h-[75vh] overflow-y-auto">
-        <input type="text" id="jm-name" required class="w-full rounded-lg border-2 px-3 py-2.5 font-bold" placeholder="Imię i nazwisko *" />
-        <div>
-          <div class="flex justify-between mb-1">
-            <label class="font-bold text-xs">Klub *</label>
-            <button type="button" id="jm-org-quick-btn" onclick="fillJudgeManualOrganizerClub()" class="hidden text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">+ Klub organizatora</button>
-          </div>
-          <input type="text" id="jm-club" required class="w-full rounded-lg border-2 px-3 py-2.5 font-semibold" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
-          <input type="text" id="jm-license" class="sm:col-span-2 rounded-lg border-2 px-3 py-2.5 font-mono-tech font-bold disabled:bg-slate-100" placeholder="Nr licencji PZSS (opcjonalnie)" />
-          <label class="flex items-center gap-2 bg-slate-50 border-2 rounded-lg px-3 py-2.5 cursor-pointer">
-            <input type="checkbox" id="jm-no-license" onchange="toggleJudgeManualNoLicense(this)" class="w-4 h-4 accent-slate-900" />
-            <span class="font-bold text-xs">Bez licencji</span>
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <input type="number" id="jm-shift" value="1" min="1" max="30" onchange="updateJudgeManualSuggestedLane()" required class="rounded-lg border-2 px-3 py-2.5 font-mono-tech font-bold" />
-          <input type="number" id="jm-lane" value="1" min="1" max="50" required class="rounded-lg border-2 px-3 py-2.5 font-mono-tech font-bold" />
-        </div>
-        <div id="jm-competitions-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      </form>
-      <div class="p-4 bg-slate-50 border-t grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <button type="button" onclick="handleJudgeManualSaveOnly()" class="py-3 rounded-xl bg-slate-200 font-extrabold text-xs sm:text-sm">Dodaj tylko do listy</button>
-        <button type="submit" form="judge-manual-reg-form" class="py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-xs sm:text-sm">✓ Zapisz i otwórz kartę →</button>
-      </div>
-    </div>
-  </div>
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity z-50"></div>
 
   <script>
-    const STORAGE_KEY = 'strzelnica_pro_pzss_v1';
-    let currentTab = 'office';
-    let currentQrSubView = 'self';
-    let activeScoringEntryId = null;
-    let tempShots = [];
-    let currentScoringMode = 'shots';
-    let hasDrawnSignature = false;
-    let officeQrScannerInstance = null;
-    let judgeQrScannerInstance = null;
-    let qrSessionHistory = [];
-    let lastScannedRaw = '';
-    let lastScannedTime = 0;
+    const STORAGE_KEY = 'strzelnica_pro_state_v1';
 
-    function getDefaultState() {
-      return {
-        metadata: {
-          name: 'Otwarte Zawody Klubowe PZSS',
-          date: new Date().toISOString().slice(0, 10),
-          location: 'Strzelnica Klubowa',
-          organizer: 'Klub Strzelecki',
-          chiefJudge: '', chiefJudgeMode: 'pzss', chiefJudgeLicense: '',
-          director: '', directorMode: 'pzss', directorLicense: '',
-          rangeJudges: '', observer: ''
-        },
-        competitions: [
-          { id: 'comp-psp10', code: 'PSP10', name: 'Psp 10 (Pistolet sportowy 10 strzałów)', shotsCount: 10, maxPerShot: 10 },
-          { id: 'comp-pcz10', code: 'PCZ10', name: 'Pcz 10 (Pistolet centralnego zapłonu 10 strzałów)', shotsCount: 10, maxPerShot: 10 },
-          { id: 'comp-ksp10', code: 'KSP10', name: 'Ksp 10 (Karabin sportowy 10 strzałów)', shotsCount: 10, maxPerShot: 10 }
-        ],
-        entries: []
-      };
-    }
+    const defaultState = () => ({
+      metadata: {
+        name: 'Zawody Strzeleckie PZSS',
+        date: new Date().toISOString().slice(0, 10),
+        club: 'Klub Strzelecki',
+        chief: '',
+        rts: '',
+        observer: ''
+      },
+      competitions: [
+        { code: 'PSP10', name: 'Pistolet Sportowy 10 strzałów' },
+        { code: 'PCZ10', name: 'Pistolet Centralnego Zapłonu 10' },
+        { code: 'KSP10', name: 'Karabin Sportowy 10 strzałów' }
+      ],
+      entries: [],
+      scanHistory: []
+    });
 
-    function loadDatabase() {
+    let appState = loadState();
+    let activeEntryId = null;
+    let qrStream = null;
+    let qrRafId = null;
+
+    function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return getDefaultState();
+        if (!raw) return defaultState();
         const parsed = JSON.parse(raw);
-        const def = getDefaultState();
-        return {
-          metadata: { ...def.metadata, ...(parsed.metadata || {}) },
-          competitions: Array.isArray(parsed.competitions) ? parsed.competitions : def.competitions,
-          entries: Array.isArray(parsed.entries) ? parsed.entries : []
-        };
-      } catch (e) { return getDefaultState(); }
+        return { ...defaultState(), ...parsed, metadata: { ...defaultState().metadata, ...(parsed.metadata || {}) } };
+      } catch (e) {
+        return defaultState();
+      }
     }
 
-    let appState = loadDatabase();
-
-    function saveDatabase() {
+    function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        const badge = document.getElementById('db-status-badge');
-        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>Zapisano ${new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-      } catch (e) { showToast('Błąd zapisu lokalnego!', 'error'); }
+      } catch (e) {
+        showToast('Błąd zapisu w pamięci przeglądarki.', 'error');
+      }
     }
 
     function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const el = document.createElement('div');
-      const colors = { success: 'bg-slate-900 text-white border-emerald-500', error: 'bg-red-950 text-white border-red-500', info: 'bg-slate-800 text-amber-200 border-amber-400' };
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-bold ${colors[type] || colors.success}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3000);
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-4 left-1/2 -translate-x-1/2 text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg transition-opacity z-50 ${
+        type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
+      }`;
+      el.style.opacity = '1';
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
     }
 
-    function updateHeaderInfo() {
-      const sub = document.getElementById('header-comp-subtitle');
-      if (sub) sub.textContent = `${appState.metadata.name || 'Zawody Strzeleckie'} • ${appState.metadata.date || ''}`;
-    }
-
-    function switchTab(tabName) {
-      if (currentTab === 'qr' && tabName !== 'qr') stopOfficeScanner();
-      currentTab = tabName;
-      ['office', 'qr', 'judge', 'results', 'sync'].forEach(t => {
-        const view = document.getElementById(`view-${t}`);
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (!view || !btn) return;
-        const active = t === tabName;
-        view.classList.toggle('hidden', !active);
-        btn.className = `nav-tab-btn flex-1 min-w-[135px] py-2.5 px-3 rounded-lg text-xs sm:text-sm transition min-h-[46px] ${active ? 'font-extrabold bg-white text-slate-900 shadow-sm' : 'font-bold bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
-      });
-      if (tabName === 'office') renderOfficeView();
-      if (tabName === 'qr') switchQrSubView(currentQrSubView);
-      if (tabName === 'judge') { populateCompetitionSelects(); renderJudgeCards(); }
-      if (tabName === 'results') { populateCompetitionSelects(); renderResultsView(); }
-    }
-
-    function setJudgeMetaMode(role, mode) {
-      if (role === 'chiefJudge') appState.metadata.chiefJudgeMode = mode;
-      else appState.metadata.directorMode = mode;
-      saveDatabase();
-      applyJudgeMetaModeUI();
-    }
-
-    function applyJudgeMetaModeUI() {
-      [['chiefJudge', 'chief-mode-btn-pzss', 'chief-mode-btn-club', 'meta-chief-judge-lic', 'chief-judge-inputs'],
-       ['director', 'director-mode-btn-pzss', 'director-mode-btn-club', 'meta-director-lic', 'director-inputs']].forEach(([role, b1, b2, licId, wrapId]) => {
-        const mode = role === 'chiefJudge' ? (appState.metadata.chiefJudgeMode || 'pzss') : (appState.metadata.directorMode || 'pzss');
-        const btn1 = document.getElementById(b1), btn2 = document.getElementById(b2), lic = document.getElementById(licId), wrap = document.getElementById(wrapId);
-        if (!btn1 || !btn2 || !lic || !wrap) return;
-        const isPzss = mode === 'pzss';
-        btn1.className = `px-2 py-1 rounded ${isPzss ? 'font-extrabold bg-white text-slate-900' : 'font-semibold text-slate-600'}`;
-        btn2.className = `px-2 py-1 rounded ${!isPzss ? 'font-extrabold bg-white text-slate-900' : 'font-semibold text-slate-600'}`;
-        lic.classList.toggle('hidden', !isPzss);
-        wrap.className = isPzss ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2';
-      });
-    }
-
-    function updateMetadata() {
-      const m = appState.metadata;
-      m.name = document.getElementById('meta-name').value;
-      m.date = document.getElementById('meta-date').value;
-      m.location = document.getElementById('meta-location').value;
-      m.organizer = document.getElementById('meta-organizer').value;
-      m.chiefJudge = document.getElementById('meta-chief-judge').value;
-      m.chiefJudgeLicense = document.getElementById('meta-chief-judge-lic').value;
-      m.director = document.getElementById('meta-director').value;
-      m.directorLicense = document.getElementById('meta-director-lic').value;
-      m.rangeJudges = document.getElementById('meta-range-judges').value;
-      m.observer = document.getElementById('meta-observer').value;
-      saveDatabase();
-      updateHeaderInfo();
-    }
-
-    function renderOfficeView() {
-      const m = appState.metadata;
-      document.getElementById('meta-name').value = m.name || '';
-      document.getElementById('meta-date').value = m.date || '';
-      document.getElementById('meta-location').value = m.location || '';
-      document.getElementById('meta-organizer').value = m.organizer || '';
-      document.getElementById('meta-chief-judge').value = m.chiefJudge || '';
-      document.getElementById('meta-chief-judge-lic').value = m.chiefJudgeLicense || '';
-      document.getElementById('meta-director').value = m.director || '';
-      document.getElementById('meta-director-lic').value = m.directorLicense || '';
-      document.getElementById('meta-range-judges').value = m.rangeJudges || '';
-      document.getElementById('meta-observer').value = m.observer || '';
-      applyJudgeMetaModeUI();
-      renderCompetitionsList();
-      populateCompetitionSelects();
-      renderEntriesList();
-    }
-
-    function renderCompetitionsList() {
-      const el = document.getElementById('competitions-list');
-      if (!el) return;
-      el.innerHTML = appState.competitions.length ? appState.competitions.map(c => {
-        const cnt = appState.entries.filter(e => e.competitionId === c.id).length;
-        return `<div class="flex items-center justify-between gap-2 p-3 rounded-lg border bg-slate-50">
-          <div><span class="text-[11px] font-mono-tech font-extrabold px-1.5 py-0.5 rounded bg-slate-900 text-amber-400 mr-2">${escapeHtml(c.code)}</span><strong class="text-sm">${escapeHtml(c.name)}</strong>
-          <p class="text-[11px] text-slate-500 font-mono-tech mt-0.5">${c.shotsCount} strzałów • Startów: ${cnt}</p></div>
-          <button type="button" onclick="deleteCompetition('${c.id}')" class="px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 rounded">Usuń</button>
-        </div>`;
-      }).join('') : `<p class="text-xs text-slate-500 italic">Brak konkurencji.</p>`;
-    }
-
-    function addCompetition(e) {
-      e.preventDefault();
-      const name = document.getElementById('new-comp-name').value.trim();
-      const code = (document.getElementById('new-comp-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')) || 'KONK';
-      const shotsCount = parseInt(document.getElementById('new-comp-shots').value, 10) || 10;
-      const maxPerShot = parseInt(document.getElementById('new-comp-max-shot').value, 10) || 10;
-      if (!name) return;
-      appState.competitions.push({ id: 'comp-' + Date.now().toString(36), code, name, shotsCount, maxPerShot });
-      document.getElementById('new-comp-name').value = '';
-      document.getElementById('new-comp-code').value = '';
-      saveDatabase(); renderOfficeView(); showToast('Dodano konkurencję.');
-    }
-
-    function deleteCompetition(id) {
-      appState.competitions = appState.competitions.filter(c => c.id !== id);
-      appState.entries = appState.entries.filter(e => e.competitionId !== id);
-      saveDatabase(); renderOfficeView(); showToast('Usunięto konkurencję.', 'info');
-    }
-
-    function populateCompetitionSelects() {
-      const opts = appState.competitions.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
-      ['reg-comp', 'bulk-import-comp', 'results-comp-select'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const prev = el.value;
-        el.innerHTML = opts;
-        if (prev && appState.competitions.some(c => c.id === prev)) el.value = prev;
-      });
-      const jComp = document.getElementById('judge-filter-comp');
-      if (jComp) { const prev = jComp.value; jComp.innerHTML = `<option value="all">Wszystkie konkurencje</option>` + opts; if (prev) jComp.value = prev; }
-      const jShift = document.getElementById('judge-filter-shift');
-      if (jShift) {
-        const prev = jShift.value;
-        const shifts = [...new Set(appState.entries.map(e => e.shift))].sort((a, b) => a - b);
-        jShift.innerHTML = `<option value="all">Wszystkie zmiany</option>` + shifts.map(s => `<option value="${s}">Zmiana ${s}</option>`).join('');
-        if (prev) jShift.value = prev;
-      }
-    }
-
-    function toggleNoLicense(cb) { const i = document.getElementById('reg-license'); i.disabled = cb.checked; if (cb.checked) i.value = ''; }
-
-    function addEntry(e) {
-      e.preventDefault();
-      const shooterName = document.getElementById('reg-name').value.trim();
-      const club = document.getElementById('reg-club').value.trim();
-      const license = document.getElementById('reg-no-license').checked ? '' : document.getElementById('reg-license').value.trim();
-      const competitionId = document.getElementById('reg-comp').value;
-      const shift = parseInt(document.getElementById('reg-shift').value, 10) || 1;
-      const lane = parseInt(document.getElementById('reg-lane').value, 10) || 1;
-      if (!shooterName || !competitionId) return;
-      appState.entries.push({
-        id: 'ent-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        competitionId, shooterName, club: club || 'Niezrzeszony', license, shift, lane,
-        status: 'pending', specialStatus: 'OK', entryMode: 'shots', shots: [],
-        totalScore: 0, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString()
-      });
-      document.getElementById('reg-name').value = '';
-      document.getElementById('reg-lane').value = lane + 1;
-      saveDatabase(); renderEntriesList(); renderCompetitionsList(); showToast(`Zarejestrowano: ${shooterName}`);
-    }
-
-    function deleteEntry(id) {
-      appState.entries = appState.entries.filter(e => e.id !== id);
-      saveDatabase(); renderEntriesList(); renderCompetitionsList();
-    }
-
-    function getStatusBadgeHtml(e) {
-      if (e.specialStatus && e.specialStatus !== 'OK') return `<span class="text-[11px] font-mono-tech font-extrabold px-2 py-0.5 rounded bg-red-100 text-red-800">${escapeHtml(e.specialStatus)}</span>`;
-      if (e.status === 'verified') return `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">✓ ${e.totalScore} pkt</span>`;
-      if (e.status === 'scored') return `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-800">${e.totalScore} pkt</span>`;
-      return `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Oczekuje</span>`;
-    }
-
-    function renderEntriesList() {
-      const container = document.getElementById('office-entries-list');
-      const q = (document.getElementById('office-search').value || '').toLowerCase().trim();
-      document.getElementById('entries-count-badge').textContent = appState.entries.length;
-      const list = appState.entries.filter(e => e.shooterName.toLowerCase().includes(q) || e.club.toLowerCase().includes(q) || (e.license && e.license.toLowerCase().includes(q)));
-      container.innerHTML = list.length ? list.map(e => {
-        const comp = appState.competitions.find(c => c.id === e.competitionId);
-        return `<div class="flex items-center justify-between gap-2 p-3 rounded-lg border bg-white">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 flex-wrap"><strong class="text-sm">${escapeHtml(e.shooterName)}</strong><span class="text-[11px] font-mono-tech bg-slate-100 px-1.5 py-0.5 rounded">Zm. ${e.shift} • St. ${e.lane}</span>${getStatusBadgeHtml(e)}</div>
-            <p class="text-xs text-slate-600 truncate">${escapeHtml(e.club)} • ${e.license ? escapeHtml(e.license) : 'Bez licencji'} • <strong>${escapeHtml(comp ? comp.code : '')}</strong></p>
-          </div>
-          <div class="flex gap-1.5 shrink-0">
-            <button type="button" onclick="openEntryQrModal('${e.id}')" class="px-2.5 py-1.5 rounded bg-slate-100 border font-mono-tech font-extrabold text-xs">QR</button>
-            <button type="button" onclick="deleteEntry('${e.id}')" class="px-2.5 py-1.5 text-xs font-bold text-red-600">Usuń</button>
-          </div>
-        </div>`;
-      }).join('') : `<p class="text-xs text-slate-500 italic text-center py-4">Brak zawodników.</p>`;
-    }
-
-    function openBulkImportModal() { populateCompetitionSelects(); const m = document.getElementById('bulk-import-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
-    function closeBulkImportModal() { const m = document.getElementById('bulk-import-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function processBulkImport() {
-      const compId = document.getElementById('bulk-import-comp').value;
-      const lines = document.getElementById('bulk-import-textarea').value.split(/\r?\n/).filter(l => l.trim());
-      lines.forEach((line, idx) => {
-        const p = line.split(/[;,|\t]/).map(s => s.trim());
-        if (!p[0]) return;
-        appState.entries.push({
-          id: 'ent-' + Date.now().toString(36) + '-imp' + idx, competitionId: compId,
-          shooterName: p[0], club: p[1] || 'Niezrzeszony', license: (!p[2] || p[2].toLowerCase() === 'brak') ? '' : p[2],
-          shift: parseInt(p[3], 10) || 1, lane: parseInt(p[4], 10) || (idx + 1),
-          status: 'pending', specialStatus: 'OK', entryMode: 'shots', shots: [], totalScore: 0, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString()
-        });
-      });
-      document.getElementById('bulk-import-textarea').value = '';
-      closeBulkImportModal(); saveDatabase(); renderOfficeView(); showToast(`Zaimportowano ${lines.length} rekordów.`);
-    }
-
-    function loadSampleData() {
-      appState = {
-        metadata: {
-          name: 'Wiosenne Zawody Klubowe PZSS', date: new Date().toISOString().slice(0, 10),
-          location: 'Strzelnica Sportowa Białystok', organizer: 'KS Kaliber',
-          chiefJudge: 'Marek Zieliński', chiefJudgeMode: 'pzss', chiefJudgeLicense: 'Lic. 4512/S/2026',
-          director: 'Piotr Nowakowski', directorMode: 'club', directorLicense: '',
-          rangeJudges: 'Anna Mazur', observer: 'Andrzej Wiśniewski'
-        },
-        competitions: getDefaultState().competitions,
-        entries: [
-          { id: 'ent-1', competitionId: 'comp-psp10', shooterName: 'Krzysztof Lewandowski', club: 'KS Kaliber', license: 'L-41092/2026', shift: 1, lane: 1, status: 'verified', specialStatus: 'OK', entryMode: 'shots', shots: Array(10).fill({value:9,isX:false}), totalScore: 90, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString() },
-          { id: 'ent-2', competitionId: 'comp-psp10', shooterName: 'Magdalena Kaczmarek', club: 'Niezrzeszony', license: '', shift: 1, lane: 2, status: 'pending', specialStatus: 'OK', entryMode: 'shots', shots: [], totalScore: 0, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString() }
-        ]
+    // Rejestracja prostego manifestu PWA w pamięci
+    (function setupManifest() {
+      const link = document.getElementById('pwa-manifest-link');
+      if (!link) return;
+      const manifest = {
+        name: 'StrzelnicaPRO',
+        short_name: 'StrzelnicaPRO',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0f172a',
+        theme_color: '#0f172a'
       };
-      saveDatabase(); switchTab(currentTab); showToast('Załadowano dane testowe.');
-    }
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      link.href = URL.createObjectURL(blob);
+    })();
 
-    function switchQrSubView(sub) {
-      if (currentQrSubView === 'scanner' && sub !== 'scanner') stopOfficeScanner();
-      currentQrSubView = sub;
-      ['self', 'poster', 'scanner'].forEach(s => {
-        document.getElementById(`qr-sub-${s}`).classList.toggle('hidden', s !== sub);
-        document.getElementById(`qr-sub-btn-${s}`).className = `py-3 px-4 rounded-lg text-xs sm:text-sm min-h-[46px] ${s === sub ? 'font-extrabold bg-emerald-600 text-white' : 'font-bold bg-slate-800 text-slate-300'}`;
+    // Zakładki
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = `tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${
+          active ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+        }`;
       });
-      if (sub === 'self') renderSelfCompetitionsGrid();
-      if (sub === 'poster') renderEntrancePosterQr();
-    }
 
-    function renderSelfCompetitionsGrid() {
-      const grid = document.getElementById('self-competitions-grid');
-      if (!grid) return;
-      grid.innerHTML = appState.competitions.map(c => `
-        <label class="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer bg-slate-50">
-          <input type="checkbox" value="${escapeHtml(c.code || c.id)}" class="self-comp-cb w-4 h-4 accent-emerald-600" />
-          <span class="text-xs font-bold">${escapeHtml(c.name)}</span>
-        </label>
-      `).join('');
-    }
-
-    function toggleSelfNoLicense(cb) { const i = document.getElementById('self-license'); i.disabled = cb.checked; if (cb.checked) i.value = ''; }
-
-    function generateShooterRegistrationQr(e) {
-      e.preventDefault();
-      const name = document.getElementById('self-name').value.trim();
-      const club = document.getElementById('self-club').value.trim();
-      const lic = document.getElementById('self-no-license').checked ? '' : document.getElementById('self-license').value.trim();
-      const codes = [...document.querySelectorAll('.self-comp-cb:checked')].map(cb => cb.value);
-      if (!name || !club || !codes.length) { showToast('Uzupełnij dane i wybierz konkurencję.', 'error'); return; }
-      const payload = `PZSS1|${name}|${club}|${lic}|${codes.join(',')}`;
-      const container = document.getElementById('self-qrcode-container');
-      container.innerHTML = '';
-      if (typeof QRCode === 'undefined') {
-        showToast('Generator QR nie załadował się. Sprawdź połączenie lub blokadę skryptów.', 'error');
-        return;
+      if (tabName === 'qr') {
+        renderQrCheckboxes();
+        renderEntrancePosterQr();
+      } else if (tabName === 'judge') {
+        renderJudgeList();
+      } else if (tabName === 'results') {
+        renderResults();
+      } else if (tabName === 'sync') {
+        renderScanHistory();
       }
-      new QRCode(container, { text: payload, width: 210, height: 210 });
-      document.getElementById('self-qr-empty').classList.add('hidden');
-      document.getElementById('self-qr-result').classList.remove('hidden');
-      document.getElementById('self-qr-summary').innerHTML = `<strong>${escapeHtml(name)}</strong> • ${escapeHtml(club)}<br>Licencja: ${lic || 'Brak'}<br>Konkurencje: ${codes.join(', ')}`;
     }
 
-    function downloadSelfQrPng() {
-      const img = document.querySelector('#self-qrcode-container img') || document.querySelector('#self-qrcode-container canvas');
-      if (!img) return;
-      const url = img.tagName === 'IMG' ? img.src : img.toDataURL('image/png');
-      const a = document.createElement('a'); a.href = url; a.download = 'kod-qr-zawodnika.png'; a.click();
-    }
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
 
-    function buildEntranceRegistrationUrl() {
+    // Bezpieczne renderowanie QR (chroni przed code length overflow)
+    function buildEntranceRegistrationUrl(limitComps = 8) {
       const codes = appState.competitions
         .map(c => String(c.code || '').trim().toUpperCase())
         .filter(Boolean)
-        .slice(0, 12)
+        .slice(0, limitComps)
         .join(',');
       const cfg = btoa(unescape(encodeURIComponent(JSON.stringify({ c: codes }))));
       return `${location.origin}${location.pathname}#qr-register=${cfg}`;
     }
 
-    function renderEntrancePosterQr() {
-      const url = buildEntranceRegistrationUrl();
-      const c = document.getElementById('poster-qrcode-container');
-      c.innerHTML = '';
-      if (typeof QRCode !== 'undefined') {
+    function safeRenderQrCode(container, text, size = 210, fallbackMsg = 'Za dużo danych dla kodu QR.') {
+      if (!container) return false;
+      container.innerHTML = '';
+      if (typeof QRCode === 'undefined') {
+        container.innerHTML = '<p class="text-xs text-red-600 font-bold p-3">Brak biblioteki QRCode.</p>';
+        return false;
+      }
+      const levels = [QRCode.CorrectLevel.M, QRCode.CorrectLevel.L];
+      for (const level of levels) {
         try {
-          new QRCode(c, { text: url, width: 220, height: 220 });
+          new QRCode(container, { text, width: size, height: size, correctLevel: level });
+          if (container.querySelector('canvas') || container.querySelector('img')) return true;
         } catch (e) {
-          c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">Za dużo konkurencji dla jednego kodu QR. Skróć ich kody lub liczbę.</p>';
+          container.innerHTML = '';
+        }
+      }
+      container.innerHTML = `<p class="text-xs text-red-600 font-bold p-3">${escapeHtml(fallbackMsg)}</p>`;
+      return false;
+    }
+
+    function renderEntrancePosterQr() {
+      const codesArr = appState.competitions
+        .map(c => String(c.code || '').trim().toUpperCase())
+        .filter(Boolean);
+      const c = document.getElementById('poster-qrcode-container');
+      let ok = false;
+      for (const limit of [8, 4, 2]) {
+        const url = buildEntranceRegistrationUrl(limit);
+        ok = safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.');
+        if (ok) {
+          if (codesArr.length > limit) {
+            showToast(`Skrócono listę konkurencji w QR plakatu (do ${limit}).`, 'info');
+          }
+          break;
         }
       }
       document.getElementById('poster-comp-title').textContent = appState.metadata.name || 'Rejestracja na Zawody';
-      document.getElementById('poster-comp-list').textContent = appState.competitions.map(x => x.code).join(', ');
+      document.getElementById('poster-comp-list').textContent = codesArr.join(', ') || 'brak';
     }
 
-    function copyPosterLink() { navigator.clipboard?.writeText(buildEntranceRegistrationUrl()); showToast('Skopiowano link.'); }
-
-    function findNextFreeLane(shift, maxLanes) {
-      const used = new Set(appState.entries.filter(e => e.shift === shift).map(e => e.lane));
-      for (let i = 1; i <= maxLanes; i++) if (!used.has(i)) return i;
-      return 1;
+    function renderQrCheckboxes() {
+      const wrap = document.getElementById('qr-comp-checkboxes');
+      wrap.innerHTML = appState.competitions.map(c => `
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+          <input type="checkbox" class="qr-comp-cb" value="${escapeHtml(c.code)}" />
+          ${escapeHtml(c.code)}
+        </label>
+      `).join('');
     }
 
-    function registerOrFindShooterFromPzss1(text, opts = {}) {
-      const p = text.split('|');
-      if (p.length < 5) return { error: 'Niepoprawny kod QR.' };
-      const shooterName = p[1].trim(), club = p[2].trim() || 'Niezrzeszony';
-      const rawLic = p[3].trim();
-      const license = (!rawLic || ['brak', 'amator'].includes(rawLic.toLowerCase())) ? '' : rawLic;
-      const codes = p[4].split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-      const shift = opts.defaultShift || 1, maxLanes = opts.maxLanes || 15;
-      const existing = appState.entries.filter(e => e.shooterName.toLowerCase() === shooterName.toLowerCase());
-      const lane = existing.length ? existing[0].lane : findNextFreeLane(shift, maxLanes);
-      const matched = [], added = [];
-      codes.forEach((code, i) => {
-        let comp = appState.competitions.find(c => c.code.toUpperCase() === code);
-        if (!comp) { comp = { id: 'comp-' + code.toLowerCase(), code, name: code, shotsCount: 10, maxPerShot: 10 }; appState.competitions.push(comp); }
-        const found = existing.find(e => e.competitionId === comp.id);
-        if (found) { matched.push(found); return; }
-        const entry = {
-          id: 'ent-' + Date.now().toString(36) + '-qr' + i, competitionId: comp.id, shooterName, club, license,
-          shift, lane, status: 'pending', specialStatus: 'OK', entryMode: 'shots', shots: [], totalScore: 0, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString()
-        };
-        appState.entries.push(entry); added.push(code); matched.push(entry);
-      });
-      saveDatabase();
-      return { shooterName, club, license, shift, lane, addedComps: added, matchedEntries: matched };
+    function generateShooterRegistrationQr() {
+      const name = document.getElementById('qr-name').value.trim();
+      const club = document.getElementById('qr-club').value.trim() || 'Brak klubu';
+      const noLic = document.getElementById('qr-no-lic').checked;
+      const lic = noLic ? 'BRAK' : (document.getElementById('qr-lic').value.trim() || 'BRAK');
+      const codes = [...document.querySelectorAll('.qr-comp-cb:checked')].map(el => el.value);
+
+      if (!name) return showToast('Wpisz imię i nazwisko.', 'error');
+      if (!codes.length) return showToast('Zaznacz przynajmniej jedną konkurencję.', 'error');
+
+      const payload = `PZSS1|${name}|${club}|${lic}|${codes.join(',')}`;
+      const container = document.getElementById('self-qrcode-container');
+      const ok = safeRenderQrCode(container, payload, 210, 'Dane w QR są za długie — skróć nazwę klubu lub liczbę konkurencji.');
+      if (!ok) {
+        showToast('Kod QR jest za długi (limit znaków).', 'error');
+        return;
+      }
+      document.getElementById('self-qr-empty').classList.add('hidden');
+      document.getElementById('self-qr-result').classList.remove('hidden');
+      document.getElementById('self-qr-summary').innerHTML = `<strong>${escapeHtml(name)}</strong> • ${escapeHtml(club)}<br>Licencja: ${escapeHtml(lic)}<br>Konkurencje: ${escapeHtml(codes.join(', '))}`;
     }
 
-    function handleDecodedOfficeQr(decodedText, force = false) {
-      const now = Date.now();
-      if (!force && decodedText === lastScannedRaw && now - lastScannedTime < 2500) return;
-      lastScannedRaw = decodedText; lastScannedTime = now;
-      const text = (decodedText || '').trim();
-      if (text.startsWith('PZSS1|')) {
-        const shift = parseInt(document.getElementById('qr-default-shift')?.value, 10) || 1;
-        const maxLanes = parseInt(document.getElementById('qr-max-lanes')?.value, 10) || 15;
-        const res = registerOrFindShooterFromPzss1(text, { defaultShift: shift, maxLanes });
-        if (res.error) return showToast(res.error, 'error');
-        const info = res.addedComps.length
-          ? `${res.shooterName} (Zm.${res.shift}/St.${res.lane}) • +${res.addedComps.join(',')}`
-          : `${res.shooterName} (już na liście, Zm.${res.shift}/St.${res.lane})`;
-        qrSessionHistory.unshift(info);
-        document.getElementById('qr-scan-history').innerHTML = qrSessionHistory.slice(0, 15).map(x => `<div class="p-2 rounded bg-slate-50 border">${escapeHtml(x)}</div>`).join('');
-        showToast(res.addedComps.length ? `Dodano: ${res.shooterName}` : `Zawodnik był już na liście: ${res.shooterName}`, res.addedComps.length ? 'success' : 'info');
-        renderEntriesList();
-      } else if (text.startsWith('CARD|')) {
-        const entry = appState.entries.find(e => e.id === text.slice(5).trim());
-        if (entry) { switchTab('judge'); openScoringModal(entry.id); }
-        else showToast('Nie znaleziono karty startowej z QR.', 'error');
-      } else if (text) {
-        showToast('Nieznany format QR (oczekiwano PZSS1|... lub CARD|...).', 'error');
+    function openEntryQrModal(id) {
+      const e = appState.entries.find(x => x.id === id);
+      if (!e) return;
+      const c = document.getElementById('entry-qr-container');
+      safeRenderQrCode(c, `CARD|${e.id}`, 190, 'Nie udało się wygenerować QR karty.');
+      document.getElementById('entry-qr-details').innerHTML = `<strong>${escapeHtml(e.shooterName)}</strong> • Zm. ${e.shift || 1} / St. ${e.lane || 1}`;
+      const m = document.getElementById('entry-qr-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    // Biuro zawodów
+    function syncMetaInputs() {
+      const m = appState.metadata;
+      document.getElementById('meta-name').value = m.name || '';
+      document.getElementById('meta-date').value = m.date || '';
+      document.getElementById('meta-club').value = m.club || '';
+      document.getElementById('meta-chief').value = m.chief || '';
+      document.getElementById('meta-rts').value = m.rts || '';
+      document.getElementById('meta-observer').value = m.observer || '';
+      document.getElementById('header-meta').textContent = `${m.name || 'Zawody PZSS'} • ${m.date || ''}`;
+    }
+
+    function renderOffice() {
+      syncMetaInputs();
+      const compList = document.getElementById('comp-list');
+      const compSelect = document.getElementById('entry-comp');
+      const resSelect = document.getElementById('results-comp');
+
+      compList.innerHTML = appState.competitions.map(c => `
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">
+          <strong>${escapeHtml(c.code)}</strong> — ${escapeHtml(c.name)}
+        </span>
+      `).join('');
+
+      const optionsHtml = appState.competitions.map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)}</option>`).join('');
+      compSelect.innerHTML = optionsHtml;
+      resSelect.innerHTML = optionsHtml;
+
+      document.getElementById('entries-count').textContent = appState.entries.length;
+      const tbody = document.getElementById('entries-tbody');
+      tbody.innerHTML = appState.entries.map(e => `
+        <tr>
+          <td class="py-2 pr-3 font-semibold">${escapeHtml(e.shooterName)}</td>
+          <td class="py-2 pr-3 text-slate-600">${escapeHtml(e.club)}</td>
+          <td class="py-2 pr-3 text-slate-600">${escapeHtml(e.license || 'BRAK')}</td>
+          <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-bold">${escapeHtml(e.competition)}</span></td>
+          <td class="py-2 pr-3 text-xs text-slate-500">${e.shift || 1} / ${e.lane || 1}</td>
+          <td class="py-2 pr-3 font-bold">${e.score ?? '—'} <span class="text-xs text-slate-400">(${e.xCount ?? 0}X)</span></td>
+          <td class="py-2 text-right space-x-2">
+            <button onclick="openEntryQrModal('${e.id}')" class="text-xs font-semibold text-amber-700 hover:underline">QR</button>
+            <button onclick="deleteEntry('${e.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Usuń</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function deleteEntry(id) {
+      appState.entries = appState.entries.filter(e => e.id !== id);
+      saveState();
+      renderOffice();
+    }
+
+    // Panel sędziego
+    function renderJudgeList() {
+      const q = (document.getElementById('judge-search').value || '').toLowerCase().trim();
+      const filtered = appState.entries.filter(e =>
+        !q ||
+        e.shooterName.toLowerCase().includes(q) ||
+        (e.club || '').toLowerCase().includes(q) ||
+        (e.license || '').toLowerCase().includes(q)
+      );
+      const wrap = document.getElementById('judge-list');
+      wrap.innerHTML = filtered.map(e => `
+        <button onclick="openJudgeCard('${e.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50 transition">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-slate-900">${escapeHtml(e.shooterName)}</span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-white">${escapeHtml(e.competition)}</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">${escapeHtml(e.club)} • ${escapeHtml(e.license || 'BRAK')}</p>
+          <p class="text-xs font-semibold text-emerald-700 mt-1">${e.score !== null && e.score !== undefined ? `Wynik: ${e.score} (${e.xCount || 0}X)` : 'Do oceny'}</p>
+        </button>
+      `).join('') || '<p class="text-sm text-slate-500 col-span-full">Brak zawodników spełniających kryteria.</p>';
+    }
+
+    function openJudgeCard(id) {
+      const e = appState.entries.find(x => x.id === id);
+      if (!e) return;
+      activeEntryId = id;
+      document.getElementById('judge-card').classList.remove('hidden');
+      document.getElementById('judge-card-title').textContent = e.shooterName;
+      document.getElementById('judge-card-sub').textContent = `${e.club} • ${e.competition} • Licencja: ${e.license || 'BRAK'}`;
+      document.getElementById('judge-score').value = e.score ?? '';
+      document.getElementById('judge-x').value = e.xCount ?? 0;
+
+      const canvas = document.getElementById('sig-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (e.signature) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = e.signature;
       }
     }
 
-    async function startOfficeScanner() {
-      if (typeof Html5Qrcode === 'undefined' || officeQrScannerInstance) return;
-      officeQrScannerInstance = new Html5Qrcode('office-qr-reader');
-      document.getElementById('office-qr-placeholder').classList.add('hidden');
-      await officeQrScannerInstance.start({ facingMode: document.getElementById('office-camera-select').value || 'environment' }, { fps: 10, qrbox: 220 }, t => handleDecodedOfficeQr(t), () => {});
-    }
-    async function stopOfficeScanner() {
-      if (officeQrScannerInstance) { try { await officeQrScannerInstance.stop(); officeQrScannerInstance.clear(); } catch (e) {} officeQrScannerInstance = null; }
-      document.getElementById('office-qr-placeholder')?.classList.remove('hidden');
-    }
-    async function scanQrFromImageFile(ev) {
-      const f = ev.target.files[0]; if (!f) return;
-      const sc = new Html5Qrcode('qr-file-reader-hidden');
-      try { handleDecodedOfficeQr(await sc.scanFile(f, true), true); } catch (e) { showToast('Brak QR na zdjęciu.', 'error'); }
-      ev.target.value = '';
-    }
-    function processManualQrPayload() { const v = document.getElementById('manual-qr-payload').value.trim(); if (v) { handleDecodedOfficeQr(v, true); document.getElementById('manual-qr-payload').value = ''; } }
+    // Podpis na canvas
+    (function setupSignature() {
+      const canvas = document.getElementById('sig-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      let drawing = false;
 
-    function openEntryQrModal(id) {
-      const e = appState.entries.find(x => x.id === id); if (!e) return;
-      const c = document.getElementById('entry-qr-container'); c.innerHTML = '';
-      if (typeof QRCode !== 'undefined') new QRCode(c, { text: `CARD|${e.id}`, width: 190, height: 190 });
-      document.getElementById('entry-qr-details').innerHTML = `<strong>${escapeHtml(e.shooterName)}</strong> • Zm. ${e.shift} / St. ${e.lane}`;
-      const m = document.getElementById('entry-qr-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeEntryQrModal() { const m = document.getElementById('entry-qr-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-
-    async function openJudgeQrScannerModal() {
-      const m = document.getElementById('judge-qr-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-      if (typeof Html5Qrcode === 'undefined') return;
-      judgeQrScannerInstance = new Html5Qrcode('judge-qr-reader');
-      try {
-        await judgeQrScannerInstance.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, async (text) => {
-          await closeJudgeQrScannerModal();
-          const t = (text || '').trim();
-          if (t.startsWith('PZSS1|')) {
-            const res = registerOrFindShooterFromPzss1(t, { defaultShift: 1, maxLanes: 15 });
-            if (res.matchedEntries?.length) { renderJudgeCards(); openScoringModal(res.matchedEntries[0].id); }
-          } else if (t.startsWith('CARD|')) {
-            openScoringModal(t.slice(5).trim());
-          }
-        }, () => {});
-      } catch (e) {}
-    }
-    async function closeJudgeQrScannerModal() {
-      if (judgeQrScannerInstance) { try { await judgeQrScannerInstance.stop(); judgeQrScannerInstance.clear(); } catch (e) {} judgeQrScannerInstance = null; }
-      const m = document.getElementById('judge-qr-modal'); m.classList.add('hidden'); m.classList.remove('flex');
-    }
-    async function scanJudgeQrFromFile(ev) {
-      const f = ev.target.files[0]; if (!f) return;
-      const sc = new Html5Qrcode('judge-qr-file-hidden');
-      try {
-        const text = await sc.scanFile(f, true);
-        await closeJudgeQrScannerModal();
-        if (text.startsWith('PZSS1|')) {
-          const res = registerOrFindShooterFromPzss1(text, { defaultShift: 1, maxLanes: 15 });
-          if (res.matchedEntries?.length) { renderJudgeCards(); openScoringModal(res.matchedEntries[0].id); }
-        }
-      } catch (e) { showToast('Nie odczytano QR.', 'error'); }
-      ev.target.value = '';
-    }
-
-    function openJudgeManualRegModal(prefillName = '') {
-      document.getElementById('jm-name').value = prefillName;
-      document.getElementById('jm-club').value = '';
-      document.getElementById('jm-license').value = '';
-      document.getElementById('jm-license').disabled = false;
-      document.getElementById('jm-no-license').checked = false;
-      const orgBtn = document.getElementById('jm-org-quick-btn');
-      if (appState.metadata.organizer) orgBtn.classList.remove('hidden');
-      const grid = document.getElementById('jm-competitions-grid');
-      grid.innerHTML = appState.competitions.map((c, idx) => `
-        <label class="flex items-center gap-2 p-2 rounded-lg border bg-slate-50 cursor-pointer">
-          <input type="checkbox" value="${c.id}" ${idx === 0 ? 'checked' : ''} class="jm-comp-cb w-4 h-4 accent-emerald-600" />
-          <span class="text-xs font-bold">${escapeHtml(c.code)}</span>
-        </label>
-      `).join('');
-      updateJudgeManualSuggestedLane();
-      const m = document.getElementById('judge-manual-reg-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeJudgeManualRegModal() { const m = document.getElementById('judge-manual-reg-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function fillJudgeManualOrganizerClub() { document.getElementById('jm-club').value = appState.metadata.organizer || ''; }
-    function toggleJudgeManualNoLicense(cb) { const i = document.getElementById('jm-license'); i.disabled = cb.checked; if (cb.checked) i.value = ''; }
-    function updateJudgeManualSuggestedLane() {
-      const sh = parseInt(document.getElementById('jm-shift').value, 10) || 1;
-      document.getElementById('jm-lane').value = findNextFreeLane(sh, 20);
-    }
-    function submitJudgeManualReg(e, openAfter) {
-      e?.preventDefault();
-      const shooterName = document.getElementById('jm-name').value.trim();
-      const club = document.getElementById('jm-club').value.trim();
-      const license = document.getElementById('jm-no-license').checked ? '' : document.getElementById('jm-license').value.trim();
-      const shift = parseInt(document.getElementById('jm-shift').value, 10) || 1;
-      const lane = parseInt(document.getElementById('jm-lane').value, 10) || 1;
-      const compIds = [...document.querySelectorAll('.jm-comp-cb:checked')].map(cb => cb.value);
-      if (!shooterName || !club || !compIds.length) return showToast('Wypełnij dane i wybierz konkurencję.', 'error');
-      const created = compIds.map((competitionId, i) => {
-        const entry = {
-          id: 'ent-' + Date.now().toString(36) + '-m' + i, competitionId, shooterName, club, license, shift, lane,
-          status: 'pending', specialStatus: 'OK', entryMode: 'shots', shots: [], totalScore: 0, tensX: 0, signatureDataUrl: null, updatedAt: new Date().toISOString()
+      function pos(ev) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
         };
-        appState.entries.push(entry); return entry;
+      }
+
+      function start(ev) { ev.preventDefault(); drawing = true; const p = pos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+      function move(ev) { if (!drawing) return; ev.preventDefault(); const p = pos(ev); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      function end() { drawing = false; }
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+
+      document.getElementById('btn-clear-sig').addEventListener('click', () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
       });
-      saveDatabase(); closeJudgeManualRegModal(); renderJudgeCards();
-      showToast(`Dodano: ${shooterName}`);
-      if (openAfter && created[0]) openScoringModal(created[0].id);
-    }
-    function handleJudgeManualSaveOnly() { submitJudgeManualReg(null, false); }
+    })();
 
-    function clearJudgeSearch() { document.getElementById('judge-search-input').value = ''; renderJudgeCards(); }
+    // Skaner QR (jsQR)
+    function handleDecodedOfficeQr(raw) {
+      const text = String(raw || '').trim();
+      if (!text.startsWith('PZSS1|')) {
+        showToast('Nieznany format QR.', 'error');
+        return;
+      }
+      const parts = text.split('|');
+      const name = (parts[1] || '').trim();
+      const club = (parts[2] || 'Brak klubu').trim();
+      const lic = (parts[3] || 'BRAK').trim();
+      const comps = (parts[4] || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 
-    function renderJudgeCards() {
-      const grid = document.getElementById('judge-cards-grid');
-      if (!grid) return;
-      const q = (document.getElementById('judge-search-input')?.value || '').toLowerCase().trim();
-      const clearBtn = document.getElementById('judge-search-clear-btn');
-      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
-      const compF = document.getElementById('judge-filter-comp')?.value || 'all';
-      const shiftF = document.getElementById('judge-filter-shift')?.value || 'all';
-      const statusF = document.getElementById('judge-filter-status')?.value || 'all';
-
-      const verifiedCnt = appState.entries.filter(e => e.status === 'verified').length;
-      document.getElementById('judge-progress-badge').textContent = `${verifiedCnt} / ${appState.entries.length} zatw.`;
-
-      const filtered = appState.entries.filter(e => {
-        if (compF !== 'all' && e.competitionId !== compF) return false;
-        if (shiftF !== 'all' && String(e.shift) !== shiftF) return false;
-        if (statusF === 'pending' && e.status !== 'pending') return false;
-        if (statusF === 'scored' && e.status === 'pending') return false;
-        if (q && !(e.shooterName.toLowerCase().includes(q) || e.club.toLowerCase().includes(q) || (e.license && e.license.toLowerCase().includes(q)))) return false;
-        return true;
-      });
-
-      if (!filtered.length) {
-        grid.innerHTML = `<div class="col-span-full bg-white rounded-xl border p-6 text-center space-y-3">
-          <p class="font-bold text-slate-700">${q ? `Brak „${escapeHtml(q)}” na liście.` : 'Brak kart startowych.'}</p>
-          <div class="flex justify-center gap-2">
-            <button type="button" onclick="openJudgeQrScannerModal()" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">📷 Skanuj QR</button>
-            <button type="button" onclick="openJudgeManualRegModal('${escapeHtml(q)}')" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs">➕ Dopisz ręcznie</button>
-          </div>
-        </div>`;
+      if (!name || !comps.length) {
+        showToast('Niekompletny kod QR zawodnika.', 'error');
         return;
       }
 
-      grid.innerHTML = filtered.map(e => {
-        const comp = appState.competitions.find(c => c.id === e.competitionId);
-        return `<button type="button" onclick="openScoringModal('${e.id}')" class="text-left bg-white rounded-xl border-2 ${e.status === 'verified' ? 'border-emerald-500' : 'border-slate-200 hover:border-slate-900'} p-4 shadow-xs transition">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-[11px] font-mono-tech font-extrabold px-2 py-0.5 rounded bg-slate-900 text-amber-400">ZM ${e.shift} • ST ${e.lane}</span>
-            ${getStatusBadgeHtml(e)}
-          </div>
-          <h3 class="font-extrabold text-base text-slate-900">${escapeHtml(e.shooterName)}</h3>
-          <p class="text-xs text-slate-600">${escapeHtml(e.club)} • ${escapeHtml(comp ? comp.code : '')}</p>
-        </button>`;
-      }).join('');
-    }
-
-    function openScoringModal(entryId) {
-      const entry = appState.entries.find(e => e.id === entryId); if (!entry) return;
-      activeScoringEntryId = entry.id;
-      const comp = appState.competitions.find(c => c.id === entry.competitionId);
-      document.getElementById('modal-lane-badge').textContent = `ZM ${entry.shift} • ST ${entry.lane}`;
-      document.getElementById('modal-shooter-name').textContent = entry.shooterName;
-      document.getElementById('modal-comp-info').textContent = `${comp ? comp.name : ''} • ${entry.club}`;
-      document.getElementById('modal-special-status').value = entry.specialStatus || 'OK';
-      tempShots = Array.isArray(entry.shots) ? [...entry.shots] : [];
-      currentScoringMode = entry.entryMode || 'shots';
-      document.getElementById('manual-total-input').value = entry.totalScore || '';
-      document.getElementById('manual-tensx-input').value = entry.tensX || '';
-
-      const sameShooter = appState.entries.filter(e => e.shooterName.toLowerCase() === entry.shooterName.toLowerCase());
-      const bar = document.getElementById('modal-shooter-comps-bar');
-      if (sameShooter.length > 1) {
-        bar.classList.remove('hidden');
-        bar.innerHTML = sameShooter.map(x => {
-          const c = appState.competitions.find(k => k.id === x.competitionId);
-          return `<button type="button" onclick="openScoringModal('${x.id}')" class="px-2.5 py-1 rounded text-xs font-extrabold shrink-0 ${x.id === entry.id ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200'}">${escapeHtml(c ? c.code : '')}</button>`;
-        }).join('');
-      } else bar.classList.add('hidden');
-
-      setScoringMode(currentScoringMode);
-      recalculateModalScore();
-      const m = document.getElementById('scoring-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-      initSignatureCanvas(entry.signatureDataUrl);
-    }
-
-    function closeScoringModal() { const m = document.getElementById('scoring-modal'); m.classList.add('hidden'); m.classList.remove('flex'); activeScoringEntryId = null; }
-
-    function setScoringMode(mode) {
-      currentScoringMode = mode;
-      document.getElementById('scoring-panel-shots').classList.toggle('hidden', mode !== 'shots');
-      document.getElementById('scoring-panel-manual').classList.toggle('hidden', mode !== 'manual');
-      document.getElementById('mode-btn-shots').className = `px-3 py-1.5 rounded-md text-xs ${mode === 'shots' ? 'font-extrabold bg-white text-slate-900' : 'font-bold text-slate-600'}`;
-      document.getElementById('mode-btn-manual').className = `px-3 py-1.5 rounded-md text-xs ${mode === 'manual' ? 'font-extrabold bg-white text-slate-900' : 'font-bold text-slate-600'}`;
-      recalculateModalScore();
-    }
-
-    function addShotValue(value, isX) {
-      const entry = appState.entries.find(e => e.id === activeScoringEntryId);
-      const comp = appState.competitions.find(c => c.id === entry?.competitionId);
-      const maxShots = comp ? comp.shotsCount : 10;
-      if (tempShots.length >= maxShots) return showToast(`Limit ${maxShots} strzałów!`, 'info');
-      tempShots.push({ value, isX });
-      recalculateModalScore();
-    }
-    function undoLastShot() { tempShots.pop(); recalculateModalScore(); }
-    function clearAllShots() { tempShots = []; recalculateModalScore(); }
-
-    function recalculateModalScore() {
-      const entry = appState.entries.find(e => e.id === activeScoringEntryId); if (!entry) return;
-      const comp = appState.competitions.find(c => c.id === entry.competitionId);
-      const maxShots = comp ? comp.shotsCount : 10;
-      const status = document.getElementById('modal-special-status').value;
-      let total = 0, tensX = 0;
-      if (currentScoringMode === 'shots') {
-        total = tempShots.reduce((s, x) => s + x.value, 0);
-        tensX = tempShots.filter(x => x.isX).length;
-      } else {
-        total = parseInt(document.getElementById('manual-total-input').value, 10) || 0;
-        tensX = parseInt(document.getElementById('manual-tensx-input').value, 10) || 0;
-      }
-      if (status !== 'OK') total = 0;
-      document.getElementById('modal-total-display').textContent = total;
-      document.getElementById('modal-tensx-display').textContent = tensX;
-      document.getElementById('modal-shots-progress').textContent = `${tempShots.length} / ${maxShots}`;
-      document.getElementById('modal-shots-pills').innerHTML = tempShots.map((s, i) => `<span class="px-2 py-0.5 rounded font-mono-tech font-extrabold text-xs ${s.isX ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-white'}">${i + 1}:${s.isX ? '10X' : s.value}</span>`).join('') || `<span class="text-xs text-slate-400">Brak strzałów</span>`;
-    }
-
-    function initSignatureCanvas(dataUrl) {
-      const canvas = document.getElementById('signature-canvas');
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width || 400; canvas.height = rect.height || 112;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-      hasDrawnSignature = false;
-      document.getElementById('signature-placeholder').classList.remove('hidden');
-      if (dataUrl) {
-        const img = new Image();
-        img.onload = () => { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); hasDrawnSignature = true; document.getElementById('signature-placeholder').classList.add('hidden'); };
-        img.src = dataUrl;
-      }
-      let drawing = false;
-      const pos = e => { const r = canvas.getBoundingClientRect(); const t = e.touches?.[0] || e; return { x: t.clientX - r.left, y: t.clientY - r.top }; };
-      canvas.onpointerdown = e => { drawing = true; hasDrawnSignature = true; document.getElementById('signature-placeholder').classList.add('hidden'); const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-      canvas.onpointermove = e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-      canvas.onpointerup = () => { drawing = false; };
-    }
-    function clearSignatureCanvas() { initSignatureCanvas(null); }
-
-    function saveEntryScore(verified) {
-      const entry = appState.entries.find(e => e.id === activeScoringEntryId); if (!entry) return;
-      const status = document.getElementById('modal-special-status').value;
-      if (verified && status === 'OK' && !hasDrawnSignature) return showToast('Wymagany podpis zawodnika!', 'error');
-      let total = 0, tensX = 0;
-      if (currentScoringMode === 'shots') {
-        total = tempShots.reduce((s, x) => s + x.value, 0);
-        tensX = tempShots.filter(x => x.isX).length;
-      } else {
-        total = parseInt(document.getElementById('manual-total-input').value, 10) || 0;
-        tensX = parseInt(document.getElementById('manual-tensx-input').value, 10) || 0;
-      }
-      if (status !== 'OK') total = 0;
-      entry.specialStatus = status; entry.entryMode = currentScoringMode;
-      entry.shots = [...tempShots]; entry.totalScore = total; entry.tensX = tensX;
-      entry.signatureDataUrl = hasDrawnSignature ? document.getElementById('signature-canvas').toDataURL('image/png') : null;
-      entry.status = verified ? 'verified' : 'scored';
-      entry.updatedAt = new Date().toISOString();
-      saveDatabase(); closeScoringModal(); renderJudgeCards(); showToast('Zapisano wynik.');
-    }
-
-    function renderResultsView() {
-      const compId = document.getElementById('results-comp-select').value;
-      const cat = document.getElementById('results-category-select').value;
-      const showLic = document.getElementById('results-show-license-col').checked;
-      document.getElementById('results-th-license').classList.toggle('hidden', !showLic);
-      const comp = appState.competitions.find(c => c.id === compId);
-      const m = appState.metadata;
-      document.getElementById('proto-comp-title').textContent = m.name || 'Zawody Strzeleckie';
-      document.getElementById('proto-discipline-name').textContent = comp ? comp.name : '';
-      document.getElementById('proto-date').textContent = m.date || '-';
-      document.getElementById('proto-location').textContent = m.location || '-';
-      document.getElementById('proto-organizer').textContent = m.organizer || '-';
-      document.getElementById('proto-category-badge').textContent = cat === 'pzss' ? 'Tylko z licencją PZSS' : cat === 'amateur' ? 'Bez licencji' : 'Open';
-
-      const dirMode = m.directorMode || 'pzss', chiefMode = m.chiefJudgeMode || 'pzss';
-      document.getElementById('proto-sig-director').textContent = m.director || '';
-      document.getElementById('proto-sig-director-lic').textContent = dirMode === 'pzss' ? (m.directorLicense || '') : 'Sędzia klubowy';
-      document.getElementById('proto-sig-judge').textContent = m.chiefJudge || '';
-      document.getElementById('proto-sig-judge-lic').textContent = chiefMode === 'pzss' ? (m.chiefJudgeLicense || '') : 'Sędzia klubowy';
-      document.getElementById('proto-sig-observer').textContent = m.observer || '';
-
-      const rjRow = document.getElementById('proto-range-judges-row');
-      if (m.rangeJudges) { rjRow.classList.remove('hidden'); document.getElementById('proto-range-judges').textContent = m.rangeJudges; } else rjRow.classList.add('hidden');
-
-      let rows = appState.entries.filter(e => e.competitionId === compId);
-      if (cat === 'pzss') rows = rows.filter(e => !!e.license);
-      if (cat === 'amateur') rows = rows.filter(e => !e.license);
-
-      rows.sort((a, b) => {
-        const aBad = a.specialStatus && a.specialStatus !== 'OK', bBad = b.specialStatus && b.specialStatus !== 'OK';
-        if (aBad !== bBad) return aBad ? 1 : -1;
-        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-        return (b.tensX || 0) - (a.tensX || 0);
+      let lastId = null;
+      comps.forEach(code => {
+        const existing = appState.entries.find(e => e.shooterName.toLowerCase() === name.toLowerCase() && e.competition === code);
+        if (existing) {
+          lastId = existing.id;
+          return;
+        }
+        const id = 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        appState.entries.push({
+          id,
+          shooterName: name,
+          club,
+          license: lic,
+          competition: code,
+          shift: 1,
+          lane: (appState.entries.length % 10) + 1,
+          score: null,
+          xCount: 0,
+          signature: null
+        });
+        lastId = id;
       });
 
-      const tbody = document.getElementById('results-table-body');
-      tbody.innerHTML = rows.length ? rows.map((e, i) => `<tr>
-        <td class="py-2 px-3 text-center font-mono-tech font-extrabold">${e.specialStatus !== 'OK' ? e.specialStatus : i + 1}</td>
-        <td class="py-2 px-3 font-bold">${escapeHtml(e.shooterName)}</td>
-        <td class="py-2 px-3">${escapeHtml(e.club)}</td>
-        ${showLic ? `<td class="py-2 px-3 font-mono-tech text-xs">${escapeHtml(e.license || '—')}</td>` : ''}
-        <td class="py-2 px-3 text-center font-mono-tech">${e.tensX || 0}</td>
-        <td class="py-2 px-3 text-right font-mono-tech font-black">${e.specialStatus !== 'OK' ? e.specialStatus : e.totalScore}</td>
-        <td class="py-2 px-3 text-center no-print">${e.status === 'verified' ? '✓' : '—'}</td>
-      </tr>`).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Brak wyników.</td></tr>`;
+      appState.scanHistory.unshift(`${new Date().toLocaleTimeString()} — ${name} (${comps.join(', ')})`);
+      appState.scanHistory = appState.scanHistory.slice(0, 30);
+      saveState();
+      renderOffice();
+      renderJudgeList();
+      if (lastId) openJudgeCard(lastId);
+      showToast(`Dodano/otwarto: ${name}`, 'info');
     }
 
-    function exportResultsCsv() {
-      const compId = document.getElementById('results-comp-select').value;
-      const rows = appState.entries.filter(e => e.competitionId === compId);
-      const csv = ['M-ce;Nazwisko;Klub;Licencja;10X;Wynik', ...rows.map((e, i) => `${i + 1};"${e.shooterName}";"${e.club}";"${e.license || ''}";${e.tensX};${e.totalScore}`)].join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'wyniki.csv'; a.click();
-    }
-
-    function downloadJson(obj, filename) {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })); a.download = filename; a.click();
-    }
-    function exportFullDatabaseJson() { downloadJson(appState, 'zawody-baza.json'); }
-    function exportScoredOnlyJson() { downloadJson({ metadata: appState.metadata, competitions: appState.competitions, entries: appState.entries.filter(e => e.status !== 'pending') }, 'wyniki-sedziego.json'); }
-    function handleImportJsonFile(ev) {
-      const f = ev.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        try {
-          const data = JSON.parse(r.result);
-          if (Array.isArray(data.competitions)) {
-            data.competitions.forEach(c => { if (!appState.competitions.some(x => x.id === c.id)) appState.competitions.push(c); });
-          }
-          if (Array.isArray(data.entries)) {
-            data.entries.forEach(inc => {
-              const idx = appState.entries.findIndex(x => x.id === inc.id);
-              if (idx >= 0) {
-                const cur = appState.entries[idx];
-                if (new Date(inc.updatedAt || 0) >= new Date(cur.updatedAt || 0)) appState.entries[idx] = inc;
-              } else appState.entries.push(inc);
-            });
-          }
-          saveDatabase(); switchTab(currentTab); showToast('Scalono dane.');
-        } catch (e) { showToast('Błędny plik JSON.', 'error'); }
-      };
-      r.readAsText(f); ev.target.value = '';
-    }
-    function resetAllData() {
-      localStorage.removeItem(STORAGE_KEY);
-      appState = getDefaultState();
-      saveDatabase();
-      switchTab('office');
-      showToast('Wyczyszczono pamięć lokalną.', 'info');
-    }
-
-    function registerSingleFilePwa() {
+    async function startQrScanner() {
+      if (typeof jsQR === 'undefined') return showToast('Brak biblioteki jsQR.', 'error');
+      const box = document.getElementById('qr-scanner-box');
+      const video = document.getElementById('qr-video');
       try {
-        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#020617"/><circle cx="96" cy="96" r="56" fill="none" stroke="#f59e0b" stroke-width="10"/><circle cx="96" cy="96" r="22" fill="#f59e0b"/></svg>`;
-        const iconUrl = `data:image/svg+xml;base64,${btoa(iconSvg)}`;
-        const manifest = {
-          name: 'StrzelnicaPRO PZSS',
-          short_name: 'StrzelnicaPRO',
-          start_url: './',
-          scope: './',
-          display: 'standalone',
-          background_color: '#0f172a',
-          theme_color: '#020617',
-          icons: [{ src: iconUrl, sizes: '192x192 512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const linkEl = document.getElementById('pwa-manifest-link');
-        if (linkEl) linkEl.href = manifestUrl;
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = qrStream;
+        await video.play();
+        box.classList.remove('hidden');
+        document.getElementById('btn-scan-qr').classList.add('hidden');
+        document.getElementById('btn-stop-qr').classList.remove('hidden');
 
-        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-          const swCode = `
-            const CACHE_NAME = 'strzelnica-pro-v1';
-            self.addEventListener('install', (event) => {
-              event.waitUntil(
-                caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
-              );
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              if (event.request.method !== 'GET') return;
-              event.respondWith(
-                caches.match(event.request).then((cached) => {
-                  return cached || fetch(event.request).then((res) => {
-                    const copy = res.clone();
-                    caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
-                    return res;
-                  }).catch(() => cached);
-                })
-              );
-            });
-          `;
-          const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
-          navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
-        }
-      } catch (e) {}
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        let lastCode = '';
+        let lastTime = 0;
+
+        const tick = () => {
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(img.data, img.width, img.height);
+            if (code && code.data) {
+              const now = Date.now();
+              if (code.data !== lastCode || now - lastTime > 2500) {
+                lastCode = code.data;
+                lastTime = now;
+                handleDecodedOfficeQr(code.data);
+              }
+            }
+          }
+          qrRafId = requestAnimationFrame(tick);
+        };
+        qrRafId = requestAnimationFrame(tick);
+      } catch (e) {
+        showToast('Nie udało się uruchomić kamery.', 'error');
+      }
     }
 
-    registerSingleFilePwa();
-    updateHeaderInfo();
-    renderOfficeView();
+    function stopQrScanner() {
+      if (qrRafId) cancelAnimationFrame(qrRafId);
+      if (qrStream) qrStream.getTracks().forEach(t => t.stop());
+      qrStream = null;
+      document.getElementById('qr-scanner-box').classList.add('hidden');
+      document.getElementById('btn-scan-qr').classList.remove('hidden');
+      document.getElementById('btn-stop-qr').classList.add('hidden');
+    }
+
+    // Wyniki
+    function renderResults() {
+      const comp = document.getElementById('results-comp').value;
+      const filter = document.getElementById('results-filter').value;
+      const m = appState.metadata;
+      document.getElementById('print-title').textContent = `Komunikat — ${comp || 'Wszystkie'}`;
+      document.getElementById('print-meta').textContent = `${m.name || ''} | ${m.date || ''} | ${m.club || ''}`;
+
+      const rows = appState.entries
+        .filter(e => (!comp || e.competition === comp) && e.score !== null && e.score !== undefined)
+        .filter(e => {
+          const hasLic = e.license && e.license.toUpperCase() !== 'BRAK';
+          if (filter === 'licensed') return hasLic;
+          if (filter === 'amateur') return !hasLic;
+          return true;
+        })
+        .sort((a, b) => (Number(b.score) - Number(a.score)) || (Number(b.xCount || 0) - Number(a.xCount || 0)));
+
+      document.getElementById('results-tbody').innerHTML = rows.map((e, i) => `
+        <tr>
+          <td class="py-2 pr-3 font-bold">${i + 1}</td>
+          <td class="py-2 pr-3 font-semibold">${escapeHtml(e.shooterName)}</td>
+          <td class="py-2 pr-3">${escapeHtml(e.club)}</td>
+          <td class="py-2 pr-3">${escapeHtml(e.license || 'BRAK')}</td>
+          <td class="py-2 pr-3 text-right">${e.xCount || 0}</td>
+          <td class="py-2 text-right font-black">${e.score}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="py-4 text-center text-slate-500">Brak zatwierdzonych wyników.</td></tr>';
+    }
+
+    function renderScanHistory() {
+      const el = document.getElementById('qr-scan-history');
+      el.innerHTML = appState.scanHistory.length
+        ? appState.scanHistory.map(line => `<div>• ${escapeHtml(line)}</div>`).join('')
+        : 'Brak historii skanów QR.';
+    }
+
+    // Zdarzenia
+    document.getElementById('btn-save-meta').addEventListener('click', () => {
+      appState.metadata = {
+        name: document.getElementById('meta-name').value.trim(),
+        date: document.getElementById('meta-date').value,
+        club: document.getElementById('meta-club').value.trim(),
+        chief: document.getElementById('meta-chief').value.trim(),
+        rts: document.getElementById('meta-rts').value.trim(),
+        observer: document.getElementById('meta-observer').value.trim()
+      };
+      saveState();
+      renderOffice();
+      showToast('Zapisano metadane.');
+    });
+
+    document.getElementById('btn-add-comp').addEventListener('click', () => {
+      const code = document.getElementById('comp-code').value.trim().toUpperCase();
+      const name = document.getElementById('comp-name').value.trim();
+      if (!code || !name) return showToast('Podaj kod i nazwę konkurencji.', 'error');
+      appState.competitions.push({ code, name });
+      document.getElementById('comp-code').value = '';
+      document.getElementById('comp-name').value = '';
+      saveState();
+      renderOffice();
+    });
+
+    document.getElementById('btn-add-entry').addEventListener('click', () => {
+      const shooterName = document.getElementById('entry-name').value.trim();
+      const club = document.getElementById('entry-club').value.trim() || 'Brak klubu';
+      const license = document.getElementById('entry-lic').value.trim() || 'BRAK';
+      const competition = document.getElementById('entry-comp').value;
+      if (!shooterName) return showToast('Podaj imię i nazwisko.', 'error');
+      appState.entries.push({
+        id: 'e_' + Date.now().toString(36),
+        shooterName,
+        club,
+        license,
+        competition,
+        shift: 1,
+        lane: (appState.entries.length % 10) + 1,
+        score: null,
+        xCount: 0,
+        signature: null
+      });
+      document.getElementById('entry-name').value = '';
+      saveState();
+      renderOffice();
+    });
+
+    document.getElementById('btn-gen-qr').addEventListener('click', generateShooterRegistrationQr);
+    document.getElementById('btn-refresh-poster-qr').addEventListener('click', renderEntrancePosterQr);
+    document.getElementById('btn-scan-qr').addEventListener('click', startQrScanner);
+    document.getElementById('btn-stop-qr').addEventListener('click', stopQrScanner);
+    document.getElementById('judge-search').addEventListener('input', renderJudgeList);
+    document.getElementById('btn-close-card').addEventListener('click', () => document.getElementById('judge-card').classList.add('hidden'));
+    document.getElementById('btn-close-entry-qr').addEventListener('click', () => {
+      const m = document.getElementById('entry-qr-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('btn-save-score').addEventListener('click', () => {
+      if (!activeEntryId) return;
+      const e = appState.entries.find(x => x.id === activeEntryId);
+      if (!e) return;
+      const scoreVal = document.getElementById('judge-score').value;
+      e.score = scoreVal === '' ? null : Number(scoreVal);
+      e.xCount = Number(document.getElementById('judge-x').value || 0);
+      e.signature = document.getElementById('sig-canvas').toDataURL('image/png');
+      saveState();
+      renderOffice();
+      renderJudgeList();
+      showToast('Zapisano wynik i podpis.');
+    });
+
+    document.getElementById('results-comp').addEventListener('change', renderResults);
+    document.getElementById('results-filter').addEventListener('change', renderResults);
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const lines = ['Zawodnik;Klub;Licencja;Konkurencja;10X;Wynik'];
+      appState.entries.forEach(e => {
+        lines.push(`${e.shooterName};${e.club};${e.license || 'BRAK'};${e.competition};${e.xCount || 0};${e.score ?? ''}`);
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'wyniki_pzss.csv';
+      a.click();
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'strzelnica_backup.json';
+      a.click();
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (Array.isArray(data.entries)) {
+          const map = new Map(appState.entries.map(e => [e.id, e]));
+          data.entries.forEach(e => map.set(e.id, { ...map.get(e.id), ...e }));
+          appState.entries = [...map.values()];
+          saveState();
+          renderOffice();
+          renderJudgeList();
+          showToast('Scalono wyniki z pliku JSON.');
+        }
+      } catch (err) {
+        showToast('Niepoprawny plik JSON.', 'error');
+      }
+    });
+
+    // Start
+    renderOffice();
+    switchTab('office');
   </script>
 </body>
 </html>
