@@ -743,7 +743,7 @@
       }
 
       document.getElementById('judge-list').innerHTML = groups.map(g => {
-        const isExpanded = expandedShooterKey === g.key || Boolean(q) || g.entries.some(x => x.id === activeEntryId);
+        const isExpanded = expandedShooterKey === g.key || Boolean(q);
         const scoredCount = g.entries.filter(x => x.score !== null && x.score !== undefined).length;
         const allDone = scoredCount === g.entries.length;
         const encodedKey = encodeURIComponent(g.key);
@@ -792,7 +792,21 @@
 
     function toggleJudgeShooter(encodedKey) {
       const key = decodeURIComponent(encodedKey);
-      expandedShooterKey = (expandedShooterKey === key) ? null : key;
+      if (expandedShooterKey === key) {
+        expandedShooterKey = null;
+        if (activeEntryId) {
+          const activeEntry = appState.entries.find(x => x.id === activeEntryId);
+          if (activeEntry) {
+            const activeKey = `${(activeEntry.shooterName || '').trim().toLowerCase()}|${(activeEntry.license || 'BRAK').trim().toLowerCase()}`;
+            if (activeKey === key) {
+              activeEntryId = null;
+              document.getElementById('judge-card').classList.add('hidden');
+            }
+          }
+        }
+      } else {
+        expandedShooterKey = key;
+      }
       renderJudgeList();
     }
 
