@@ -492,10 +492,10 @@
     }
 
     function generateShooterRegistrationQr() {
-      const name = normalizeQrPart(document.getElementById('qr-name').value, 24);
-      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak', 16);
+      const name = normalizeQrPart(document.getElementById('qr-name').value, 60);
+      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak', 40);
       const noLic = document.getElementById('qr-no-lic').checked;
-      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 12) || 'BRAK');
+      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 24) || 'BRAK');
       const codes = [...document.querySelectorAll('.qr-comp-cb:checked')].map(el => el.value);
 
       if (!name) return showToast('Wpisz imię i nazwisko.', 'error');
@@ -503,7 +503,7 @@
 
       const payload = `PZSS1|${name}|${club}|${lic}|${codes.slice(0, 6).join(',')}`;
       const container = document.getElementById('self-qrcode-container');
-      const ok = safeRenderQrCode(container, payload, 210, 'Kod QR jest za długi.');
+      const ok = safeRenderQrCode(container, payload, 240, 'Kod QR jest za długi.');
       if (!ok) return showToast('Kod QR jest za długi.', 'error');
 
       document.getElementById('self-qr-empty').classList.add('hidden');
@@ -646,6 +646,21 @@
 
     function handleDecodedOfficeQr(raw) {
       const text = String(raw || '').trim();
+      if (text.startsWith('CARD|')) {
+        const entryId = text.slice('CARD|'.length).trim();
+        const found = appState.entries.find(e => e.id === entryId);
+        if (!found) return showToast('Nie znaleziono karty startowej.', 'error');
+        appState.scanHistory.unshift(`${new Date().toLocaleTimeString()} — Karta: ${found.shooterName}`);
+        appState.scanHistory = appState.scanHistory.slice(0, 30);
+        saveState();
+        renderOffice();
+        renderJudgeList();
+        openJudgeCard(found.id);
+        stopQrScanner();
+        showToast(`Otwarto kartę: ${found.shooterName}`, 'info');
+        return;
+      }
+
       if (!text.startsWith('PZSS1|')) return showToast('Nieznany format QR.', 'error');
       const parts = text.split('|');
       const name = (parts[1] || '').trim();
@@ -673,37 +688,62 @@
       renderOffice();
       renderJudgeList();
       if (lastId) openJudgeCard(lastId);
+      stopQrScanner();
       showToast(`Dodano/otwarto: ${name}`, 'info');
     }
 
     async function startQrScanner() {
       if (typeof jsQR === 'undefined') return showToast('Brak biblioteki jsQR.', 'error');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showToast('Przeglądarka blokuje kamerę (wymagany HTTPS).', 'error');
+      }
       const box = document.getElementById('qr-scanner-box');
       const video = document.getElementById('qr-video');
+      const statusEl = document.getElementById('qr-scan-status');
+      stopQrScanner();
+
       try {
-        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        try {
+          qrStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (err) {
+          qrStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        video.setAttribute('playsinline', 'true');
+        video.muted = true;
         video.srcObject = qrStream;
         await video.play();
+
         box.classList.remove('hidden');
         document.getElementById('btn-scan-qr').classList.add('hidden');
         document.getElementById('btn-stop-qr').classList.remove('hidden');
+        if (statusEl) statusEl.textContent = 'Skieruj aparat na kod QR zawodnika...';
 
         const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        let lastCode = '', lastTime = 0;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        let lastCode = '';
+        let lastTime = 0;
 
         const tick = () => {
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+          if (!qrStream) return;
+          if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+            const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const code = jsQR(img.data, img.width, img.height);
+            const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
             if (code && code.data) {
               const now = Date.now();
               if (code.data !== lastCode || now - lastTime > 2500) {
-                lastCode = code.data; lastTime = now;
+                lastCode = code.data;
+                lastTime = now;
+                if (statusEl) statusEl.textContent = 'Zeskanowano kod QR — przetwarzanie...';
                 handleDecodedOfficeQr(code.data);
+                return;
               }
             }
           }
@@ -711,7 +751,8 @@
         };
         qrRafId = requestAnimationFrame(tick);
       } catch (e) {
-        showToast('Nie udało się uruchomić kamery.', 'error');
+        stopQrScanner();
+        showToast('Nie udało się uruchomić kamery. Sprawdź uprawnienia HTTPS.', 'error');
       }
     }
 
