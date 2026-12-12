@@ -693,17 +693,6 @@
       `).join('') || '<p class="text-sm text-slate-500 col-span-full">Brak zawodników spełniających kryteria.</p>';
     }
 
-    function openJudgeCard(id) {
-      const e = appState.entries.find(x => x.id === id);
-      if (!e) return;
-      activeEntryId = id;
-      activeShots = Array.isArray(e.shots) ? [...e.shots] : [];
-      document.getElementById('judge-card').classList.remove('hidden');
-      document.getElementById('judge-card-title').textContent = e.shooterName;
-      document.getElementById('judge-card-sub').textContent = `${e.club} • ${e.competition} • Licencja: ${e.license || 'BRAK'}`;
-      document.getElementById('judge-score').value = e.score ?? '';
-      document.getElementById('judge-x').value = e.xCount ?? 0;
-      renderJudgeShots();
     function detectMaxShotsFromComp(compCode) {
       const m = String(compCode || '').match(/(\d+)\s*$/);
       if (m) {
