@@ -119,6 +119,20 @@
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-slate-900">Metadane zawodów</h2>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-400">Widoczne w komunikacie PZSS</span>
+            <button id="btn-new-comp-prep" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold hover:bg-amber-200">Nowe zawody (wyczyść listy)</button>
+          </div>
+        </div>
+        <div id="new-comp-confirm-box" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-amber-950">Rozpocząć nowe zawody? Usunie to listę startową, wyniki i skany QR, ale zachowa konkurencje i obsadę sędziowską.</span>
+          <div class="flex gap-2">
+            <button id="btn-new-comp-confirm" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400">Tak, przygotuj nowe zawody</button>
+            <button id="btn-new-comp-cancel" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold">Anuluj</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <h2 class="text-lg font-bold text-slate-900">Konkurencje</h2>
           <div class="flex flex-wrap gap-2">
             <input id="comp-code" type="text" placeholder="Kod (np. PSP10)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm w-32 uppercase" />
@@ -164,10 +178,10 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
           <h2 class="text-lg font-bold text-slate-900">A. Formularz Zawodnika (QR)</h2>
           <div class="space-y-3">
-            <input id="qr-name" type="text" placeholder="Imię i nazwisko" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-            <input id="qr-club" type="text" placeholder="Klub / Miasto" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            <input id="qr-name" type="text" autocomplete="off" placeholder="Imię i nazwisko" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            <input id="qr-club" type="text" autocomplete="off" placeholder="Klub / Miasto" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
             <div class="flex items-center gap-3">
-              <input id="qr-lic" type="text" placeholder="Nr licencji PZSS" class="flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              <input id="qr-lic" type="text" autocomplete="off" placeholder="Nr licencji PZSS" class="flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
               <label class="flex items-center gap-1.5 text-sm text-slate-700 select-none">
                 <input id="qr-no-lic" type="checkbox" class="rounded" />
                 Bez licencji
@@ -177,7 +191,10 @@
               <p class="text-xs font-semibold text-slate-600 mb-1.5">Wybierz konkurencje (do 6):</p>
               <div id="qr-comp-checkboxes" class="flex flex-wrap gap-2"></div>
             </div>
-            <button id="btn-gen-qr" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm hover:bg-amber-300">Generuj mój kod QR</button>
+            <div class="flex gap-2">
+              <button id="btn-gen-qr" class="flex-1 py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm hover:bg-amber-300">Generuj mój kod QR</button>
+              <button id="btn-clear-qr-form" type="button" class="px-4 py-3 rounded-xl bg-slate-200 text-slate-800 font-bold text-sm hover:bg-slate-300">Wyczyść</button>
+            </div>
           </div>
 
           <div id="self-qr-empty" class="border border-dashed border-slate-300 rounded-xl p-6 text-center text-sm text-slate-500">
@@ -305,6 +322,15 @@
             Scal wyniki z pliku (.json)
             <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
           </label>
+          <button id="btn-clear-scans-only" type="button" class="px-4 py-2.5 rounded-xl bg-slate-200 text-slate-800 text-sm font-bold hover:bg-slate-300">Wyczyść historię skanów</button>
+          <button id="btn-reset-device" type="button" class="px-4 py-2.5 rounded-xl bg-rose-100 text-rose-800 text-sm font-bold hover:bg-rose-200">Wyczyść dane w tym telefonie</button>
+        </div>
+        <div id="reset-confirm-box" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-rose-900">Usunąć wszystkie zapisane starty, wyniki i historię skanów z tego urządzenia?</span>
+          <div class="flex gap-2">
+            <button id="btn-reset-confirm" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-500">Tak, wyczyść wszystko</button>
+            <button id="btn-reset-cancel" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold">Anuluj</button>
+          </div>
         </div>
         <div id="qr-scan-history" class="text-xs text-slate-500 space-y-1"></div>
       </div>
@@ -1029,6 +1055,27 @@
       saveState(); renderOffice(); showToast('Zapisano metadane.');
     });
 
+    document.getElementById('btn-new-comp-prep').addEventListener('click', () => {
+      document.getElementById('new-comp-confirm-box').classList.remove('hidden');
+    });
+    document.getElementById('btn-new-comp-cancel').addEventListener('click', () => {
+      document.getElementById('new-comp-confirm-box').classList.add('hidden');
+    });
+    document.getElementById('btn-new-comp-confirm').addEventListener('click', () => {
+      appState.entries = [];
+      appState.scanHistory = [];
+      appState.metadata.date = new Date().toISOString().slice(0, 10);
+      activeEntryId = null;
+      document.getElementById('judge-card').classList.add('hidden');
+      document.getElementById('new-comp-confirm-box').classList.add('hidden');
+      saveState();
+      renderOffice();
+      renderJudgeList();
+      renderScanHistory();
+      renderResults();
+      showToast('Przygotowano czyste listy pod nowe zawody.');
+    });
+
     document.getElementById('btn-add-comp').addEventListener('click', () => {
       const code = document.getElementById('comp-code').value.trim().toUpperCase();
       const name = document.getElementById('comp-name').value.trim();
@@ -1056,6 +1103,18 @@
     });
 
     document.getElementById('btn-gen-qr').addEventListener('click', generateShooterRegistrationQr);
+    document.getElementById('btn-clear-qr-form').addEventListener('click', () => {
+      document.getElementById('qr-name').value = '';
+      document.getElementById('qr-club').value = '';
+      document.getElementById('qr-lic').value = '';
+      document.getElementById('qr-no-lic').checked = false;
+      document.querySelectorAll('.qr-comp-cb').forEach(cb => { cb.checked = false; });
+      document.getElementById('self-qrcode-container').innerHTML = '';
+      document.getElementById('self-qr-summary').innerHTML = '';
+      document.getElementById('self-qr-result').classList.add('hidden');
+      document.getElementById('self-qr-empty').classList.remove('hidden');
+      showToast('Wyczyszczono formularz QR.');
+    });
     document.getElementById('btn-refresh-poster-qr').addEventListener('click', renderEntrancePosterQr);
     document.getElementById('btn-scan-qr').addEventListener('click', startQrScanner);
     document.getElementById('btn-stop-qr').addEventListener('click', stopQrScanner);
@@ -1133,6 +1192,40 @@
       } finally {
         ev.target.value = '';
       }
+    });
+
+    document.getElementById('btn-reset-device').addEventListener('click', () => {
+      document.getElementById('reset-confirm-box').classList.remove('hidden');
+    });
+    document.getElementById('btn-clear-scans-only').addEventListener('click', () => {
+      appState.scanHistory = [];
+      saveState();
+      renderOffice();
+      renderScanHistory();
+      showToast('Wyczyszczono historię skanów QR.');
+    });
+    document.getElementById('btn-reset-cancel').addEventListener('click', () => {
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+    });
+    document.getElementById('btn-reset-confirm').addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        sessionStorage.clear();
+      } catch (e) {}
+      appState = defaultState();
+      activeEntryId = null;
+      document.getElementById('judge-card').classList.add('hidden');
+      document.getElementById('reset-confirm-box').classList.add('hidden');
+      document.getElementById('judge-search').value = '';
+      document.getElementById('entry-name').value = '';
+      document.getElementById('entry-club').value = '';
+      document.getElementById('entry-lic').value = '';
+      saveState();
+      renderOffice();
+      renderJudgeList();
+      renderScanHistory();
+      renderResults();
+      showToast('Wyczyszczono wszystkie stare dane z urządzenia.');
     });
 
     renderOffice();
