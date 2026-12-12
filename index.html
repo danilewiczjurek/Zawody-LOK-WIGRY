@@ -403,6 +403,7 @@
 
     let appState = loadState();
     let activeEntryId = null;
+    let expandedShooterKey = null;
     let activeShots = [];
     let activeMaxShots = 10;
     let qrStream = null;
@@ -635,6 +636,7 @@
       document.getElementById('comp-list').innerHTML = appState.competitions.map(c => `
         <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">
           <strong>${escapeHtml(c.code)}</strong> — ${escapeHtml(c.name)}
+          <button type="button" onclick="deleteCompetition('${escapeHtml(c.code)}')" title="Usuń konkurencję" class="ml-1 text-slate-400 hover:text-rose-600 font-black">×</button>
         </span>
       `).join('');
 
@@ -673,24 +675,125 @@
       renderOffice();
     }
 
+    function deleteCompetition(code) {
+      if (appState.competitions.length <= 1) return showToast('Musi pozostać przynajmniej jedna konkurencja.', 'error');
+      appState.competitions = appState.competitions.filter(c => c.code !== code);
+      saveState();
+      renderOffice();
+      showToast(`Usunięto konkurencję ${code}.`);
+    }
+
+    function quickAddWalkInShooter(prefillName = '') {
+      const comp = appState.competitions[0]?.code || 'PSP10';
+      const id = 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+      appState.entries.push({
+        id,
+        shooterName: prefillName.trim() || 'Zawodnik',
+        club: 'Brak klubu',
+        license: 'BRAK',
+        competition: comp,
+        shift: 1,
+        lane: (appState.entries.length % 10) + 1,
+        score: null,
+        xCount: 0,
+        shots: [],
+        signature: null
+      });
+      saveState();
+      renderOffice();
+      openJudgeCard(id);
+      showToast(`Dodano i otwarto kartę: ${prefillName || 'Zawodnik'}`);
+    }
+
     function renderJudgeList() {
       const q = (document.getElementById('judge-search').value || '').toLowerCase().trim();
       const filtered = appState.entries.filter(e =>
         !q ||
         e.shooterName.toLowerCase().includes(q) ||
         (e.club || '').toLowerCase().includes(q) ||
-        (e.license || '').toLowerCase().includes(q)
+        (e.license || '').toLowerCase().includes(q) ||
+        (e.competition || '').toLowerCase().includes(q)
       );
-      document.getElementById('judge-list').innerHTML = filtered.map(e => `
-        <button onclick="openJudgeCard('${e.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50 transition">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-sm text-slate-900">${escapeHtml(e.shooterName)}</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-white">${escapeHtml(e.competition)}</span>
+
+      const groupsMap = new Map();
+      filtered.forEach(e => {
+        const key = `${(e.shooterName || '').trim().toLowerCase()}|${(e.license || 'BRAK').trim().toLowerCase()}`;
+        if (!groupsMap.has(key)) {
+          groupsMap.set(key, {
+            key,
+            shooterName: e.shooterName,
+            club: e.club || 'Brak klubu',
+            license: e.license || 'BRAK',
+            entries: []
+          });
+        }
+        groupsMap.get(key).entries.push(e);
+      });
+
+      const groups = [...groupsMap.values()];
+      if (!groups.length) {
+        const rawQuery = (document.getElementById('judge-search').value || '').trim();
+        const safeBtnArg = escapeHtml(rawQuery).replace(/'/g, "\\'");
+        document.getElementById('judge-list').innerHTML = `
+          <div class="col-span-full flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-sm text-slate-600">Brak zawodników spełniających kryteria.</p>
+            ${rawQuery ? `<button type="button" onclick="quickAddWalkInShooter('${safeBtnArg}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500">+ Dopisz „${escapeHtml(rawQuery)}” na stanowisku</button>` : ''}
+          </div>`;
+        return;
+      }
+
+      document.getElementById('judge-list').innerHTML = groups.map(g => {
+        const isExpanded = expandedShooterKey === g.key || Boolean(q) || g.entries.some(x => x.id === activeEntryId);
+        const scoredCount = g.entries.filter(x => x.score !== null && x.score !== undefined).length;
+        const allDone = scoredCount === g.entries.length;
+        const encodedKey = encodeURIComponent(g.key);
+
+        const itemsHtml = g.entries.map(e => {
+          const isScored = e.score !== null && e.score !== undefined;
+          const isSelected = e.id === activeEntryId;
+          return `
+            <button type="button" onclick="openJudgeCard('${e.id}')" class="w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between gap-2 ${
+              isSelected
+                ? 'border-amber-500 bg-amber-50'
+                : 'border-slate-200 bg-white hover:border-amber-400'
+            }">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-white shrink-0">${escapeHtml(e.competition)}</span>
+                <span class="text-[11px] text-slate-500 truncate">Zm. ${e.shift || 1} / St. ${e.lane || 1}</span>
+              </div>
+              <span class="text-xs font-bold shrink-0 ${isScored ? 'text-emerald-700' : 'text-amber-700'}">
+                ${isScored ? `${e.score} (${e.xCount || 0}X)` : 'Do oceny →'}
+              </span>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-xl border ${isExpanded ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-slate-50'} overflow-hidden transition">
+            <button type="button" onclick="toggleJudgeShooter('${encodedKey}')" class="w-full text-left p-3.5 flex items-center justify-between gap-2 hover:bg-slate-100/70 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(g.shooterName)}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5 truncate">${escapeHtml(g.club)} • ${escapeHtml(g.license)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  allDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-800'
+                }">${scoredCount}/${g.entries.length} start.</span>
+                <span class="text-xs font-bold text-slate-500">${isExpanded ? '▲' : '▼'}</span>
+              </div>
+            </button>
+            ${isExpanded ? `<div class="px-3.5 pb-3.5 pt-1 space-y-1.5 border-t border-slate-200/70">${itemsHtml}</div>` : ''}
           </div>
-          <p class="text-xs text-slate-500 mt-1">${escapeHtml(e.club)} • ${escapeHtml(e.license || 'BRAK')}</p>
-          <p class="text-xs font-semibold text-emerald-700 mt-1">${e.score !== null && e.score !== undefined ? `Wynik: ${e.score} (${e.xCount || 0}X)` : 'Do oceny'}</p>
-        </button>
-      `).join('') || '<p class="text-sm text-slate-500 col-span-full">Brak zawodników spełniających kryteria.</p>';
+        `;
+      }).join('');
+    }
+
+    function toggleJudgeShooter(encodedKey) {
+      const key = decodeURIComponent(encodedKey);
+      expandedShooterKey = (expandedShooterKey === key) ? null : key;
+      renderJudgeList();
     }
 
     function detectMaxShotsFromComp(compCode) {
@@ -706,6 +809,7 @@
       const e = appState.entries.find(x => x.id === id);
       if (!e) return;
       activeEntryId = id;
+      expandedShooterKey = `${(e.shooterName || '').trim().toLowerCase()}|${(e.license || 'BRAK').trim().toLowerCase()}`;
       activeShots = Array.isArray(e.shots) ? [...e.shots] : [];
       activeMaxShots = detectMaxShotsFromComp(e.competition);
       const maxSelect = document.getElementById('judge-max-shots-select');
@@ -723,6 +827,7 @@
       document.getElementById('judge-card-sub').textContent = `${e.club} • ${e.competition} • Licencja: ${e.license || 'BRAK'}`;
       document.getElementById('judge-score').value = e.score ?? '';
       document.getElementById('judge-x').value = e.xCount ?? 0;
+      renderJudgeList();
       renderJudgeShots();
     }
 
