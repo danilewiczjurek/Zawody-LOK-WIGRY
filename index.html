@@ -246,7 +246,18 @@
 
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-bold uppercase text-slate-500">Kalkulator przestrzelin (<span id="judge-shots-count">0</span> strz.)</span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase text-slate-500">Kalkulator przestrzelin (<span id="judge-shots-count">0</span> / <span id="judge-shots-max">10</span> strz.)</span>
+              <select id="judge-max-shots-select" title="Limit strzałów w konkurencji" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-700">
+                <option value="10">10 strz.</option>
+                <option value="13">13 strz.</option>
+                <option value="20">20 strz.</option>
+                <option value="30">30 strz.</option>
+                <option value="40">40 strz.</option>
+                <option value="60">60 strz.</option>
+                <option value="0">Bez limitu</option>
+              </select>
+            </div>
             <div class="flex gap-2">
               <button id="btn-undo-shot" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200">⌫ Cofnij strzał</button>
               <button id="btn-clear-shots" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">Wyczyść serię</button>
@@ -280,15 +291,7 @@
           <input id="judge-x" type="number" min="0" max="60" class="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="text-xs font-semibold text-slate-600">Podpis zawodnika (palcem lub myszką)</label>
-            <button id="btn-clear-sig" type="button" class="text-xs text-rose-600 font-semibold">Wyczyść podpis</button>
-          </div>
-          <canvas id="sig-canvas" width="500" height="140" class="sig-pad w-full rounded-xl border border-slate-300 bg-slate-50"></canvas>
-        </div>
-
-        <button id="btn-save-score" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500">✓ Zatwierdź wynik i podpis</button>
+        <button id="btn-save-score" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-500">✓ Zatwierdź wynik</button>
       </div>
     </section>
 
@@ -401,6 +404,7 @@
     let appState = loadState();
     let activeEntryId = null;
     let activeShots = [];
+    let activeMaxShots = 10;
     let qrStream = null;
     let qrRafId = null;
 
@@ -700,21 +704,45 @@
       document.getElementById('judge-score').value = e.score ?? '';
       document.getElementById('judge-x').value = e.xCount ?? 0;
       renderJudgeShots();
-
-      const canvas = document.getElementById('sig-canvas');
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (e.signature) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0);
-        img.src = e.signature;
+    function detectMaxShotsFromComp(compCode) {
+      const m = String(compCode || '').match(/(\d+)\s*$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > 0 && n <= 120) return n;
       }
+      return 10;
+    }
+
+    function openJudgeCard(id) {
+      const e = appState.entries.find(x => x.id === id);
+      if (!e) return;
+      activeEntryId = id;
+      activeShots = Array.isArray(e.shots) ? [...e.shots] : [];
+      activeMaxShots = detectMaxShotsFromComp(e.competition);
+      const maxSelect = document.getElementById('judge-max-shots-select');
+      if (maxSelect) {
+        if (![...maxSelect.options].some(o => Number(o.value) === activeMaxShots)) {
+          const opt = document.createElement('option');
+          opt.value = String(activeMaxShots);
+          opt.textContent = `${activeMaxShots} strz.`;
+          maxSelect.insertBefore(opt, maxSelect.firstChild);
+        }
+        maxSelect.value = String(activeMaxShots);
+      }
+      document.getElementById('judge-card').classList.remove('hidden');
+      document.getElementById('judge-card-title').textContent = e.shooterName;
+      document.getElementById('judge-card-sub').textContent = `${e.club} • ${e.competition} • Licencja: ${e.license || 'BRAK'}`;
+      document.getElementById('judge-score').value = e.score ?? '';
+      document.getElementById('judge-x').value = e.xCount ?? 0;
+      renderJudgeShots();
     }
 
     function renderJudgeShots(recalculate = false) {
       const pillsEl = document.getElementById('judge-shots-pills');
       const countEl = document.getElementById('judge-shots-count');
+      const maxEl = document.getElementById('judge-shots-max');
       if (countEl) countEl.textContent = activeShots.length;
+      if (maxEl) maxEl.textContent = activeMaxShots > 0 ? activeMaxShots : '∞';
 
       if (!activeShots.length) {
         pillsEl.innerHTML = 'Kliknij wartości strzałów poniżej lub wpisz sumę ręcznie...';
@@ -733,6 +761,13 @@
         }).join('');
       }
 
+      const limitReached = activeMaxShots > 0 && activeShots.length >= activeMaxShots;
+      document.querySelectorAll('.shot-btn').forEach(btn => {
+        btn.disabled = limitReached;
+        btn.classList.toggle('opacity-40', limitReached);
+        btn.classList.toggle('cursor-not-allowed', limitReached);
+      });
+
       if (recalculate) {
         if (!activeShots.length) {
           document.getElementById('judge-score').value = '';
@@ -749,37 +784,6 @@
         }
       }
     }
-
-    (function setupSignature() {
-      const canvas = document.getElementById('sig-canvas');
-      const ctx = canvas.getContext('2d');
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      let drawing = false;
-
-      function pos(ev) {
-        const rect = canvas.getBoundingClientRect();
-        const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-        const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
-        return {
-          x: ((clientX - rect.left) / rect.width) * canvas.width,
-          y: ((clientY - rect.top) / rect.height) * canvas.height
-        };
-      }
-      function start(ev) { ev.preventDefault(); drawing = true; const p = pos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
-      function move(ev) { if (!drawing) return; ev.preventDefault(); const p = pos(ev); ctx.lineTo(p.x, p.y); ctx.stroke(); }
-      function end() { drawing = false; }
-
-      canvas.addEventListener('mousedown', start);
-      canvas.addEventListener('mousemove', move);
-      window.addEventListener('mouseup', end);
-      canvas.addEventListener('touchstart', start, { passive: false });
-      canvas.addEventListener('touchmove', move, { passive: false });
-      window.addEventListener('touchend', end);
-
-      document.getElementById('btn-clear-sig').addEventListener('click', () => ctx.clearRect(0, 0, canvas.width, canvas.height));
-    })();
 
     function handleDecodedOfficeQr(raw) {
       const text = String(raw || '').trim();
@@ -1110,8 +1114,15 @@
       }
     });
     document.getElementById('judge-search').addEventListener('input', renderJudgeList);
+    document.getElementById('judge-max-shots-select').addEventListener('change', (ev) => {
+      activeMaxShots = Number(ev.target.value) || 0;
+      renderJudgeShots(false);
+    });
     document.querySelectorAll('.shot-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (activeMaxShots > 0 && activeShots.length >= activeMaxShots) {
+          return showToast(`Osiągnięto limit ${activeMaxShots} strzałów dla tej konkurencji.`, 'error');
+        }
         activeShots.push(btn.dataset.shot);
         renderJudgeShots(true);
       });
@@ -1139,8 +1150,7 @@
       e.shots = [...activeShots];
       e.score = scoreVal === '' ? null : Number(scoreVal);
       e.xCount = Number(document.getElementById('judge-x').value || 0);
-      e.signature = document.getElementById('sig-canvas').toDataURL('image/png');
-      saveState(); renderOffice(); renderJudgeList(); showToast('Zapisano wynik i podpis.');
+      saveState(); renderOffice(); renderJudgeList(); showToast('Zapisano wynik.');
     });
 
     document.getElementById('results-comp').addEventListener('change', renderResults);
