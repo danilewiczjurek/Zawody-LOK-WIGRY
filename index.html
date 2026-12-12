@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020617" />
+  <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22StrzelnicaPRO%20PZSS%22%2C%22short_name%22%3A%22StrzelnicaPRO%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%7D" />
   <title>StrzelnicaPRO • System Obsługi Zawodów PZSS z Rejestracją QR</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -819,7 +821,7 @@
           </div>
           <div class="flex gap-1.5 shrink-0">
             <button type="button" onclick="openEntryQrModal('${e.id}')" class="px-2.5 py-1.5 rounded bg-slate-100 border font-mono-tech font-extrabold text-xs">QR</button>
-            <button type="button" onclick="deleteEntry('${e.id}')" class="px-2 py-1.5 text-xs font-bold text-red-600">Usuń</button>
+            <button type="button" onclick="deleteEntry('${e.id}')" class="px-2.5 py-1.5 text-xs font-bold text-red-600">Usuń</button>
           </div>
         </div>`;
       }).join('') : `<p class="text-xs text-slate-500 italic text-center py-4">Brak zawodników.</p>`;
@@ -862,7 +864,6 @@
       saveDatabase(); switchTab(currentTab); showToast('Załadowano dane testowe.');
     }
 
-    // QR
     function switchQrSubView(sub) {
       if (currentQrSubView === 'scanner' && sub !== 'scanner') stopOfficeScanner();
       currentQrSubView = sub;
@@ -897,7 +898,11 @@
       const payload = `PZSS1|${name}|${club}|${lic}|${codes.join(',')}`;
       const container = document.getElementById('self-qrcode-container');
       container.innerHTML = '';
-      if (typeof QRCode !== 'undefined') new QRCode(container, { text: payload, width: 210, height: 210 });
+      if (typeof QRCode === 'undefined') {
+        showToast('Generator QR nie załadował się. Sprawdź połączenie lub blokadę skryptów.', 'error');
+        return;
+      }
+      new QRCode(container, { text: payload, width: 210, height: 210 });
       document.getElementById('self-qr-empty').classList.add('hidden');
       document.getElementById('self-qr-result').classList.remove('hidden');
       document.getElementById('self-qr-summary').innerHTML = `<strong>${escapeHtml(name)}</strong> • ${escapeHtml(club)}<br>Licencja: ${lic || 'Brak'}<br>Konkurencje: ${codes.join(', ')}`;
@@ -1041,7 +1046,6 @@
       ev.target.value = '';
     }
 
-    // Ręczna rejestracja u sędziego
     function openJudgeManualRegModal(prefillName = '') {
       document.getElementById('jm-name').value = prefillName;
       document.getElementById('jm-club').value = '';
@@ -1089,7 +1093,6 @@
     }
     function handleJudgeManualSaveOnly() { submitJudgeManualReg(null, false); }
 
-    // Panel sędziego
     function clearJudgeSearch() { document.getElementById('judge-search-input').value = ''; renderJudgeCards(); }
 
     function renderJudgeCards() {
@@ -1138,7 +1141,6 @@
       }).join('');
     }
 
-    // Ocenianie i podpis
     function openScoringModal(entryId) {
       const entry = appState.entries.find(e => e.id === entryId); if (!entry) return;
       activeScoringEntryId = entry.id;
@@ -1253,7 +1255,6 @@
       saveDatabase(); closeScoringModal(); renderJudgeCards(); showToast('Zapisano wynik.');
     }
 
-    // Wyniki i komunikat
     function renderResultsView() {
       const compId = document.getElementById('results-comp-select').value;
       const cat = document.getElementById('results-category-select').value;
@@ -1308,7 +1309,6 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'wyniki.csv'; a.click();
     }
 
-    // Sync / Backup
     function downloadJson(obj, filename) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })); a.download = filename; a.click();
     }
@@ -1337,7 +1337,13 @@
       };
       r.readAsText(f); ev.target.value = '';
     }
-    function resetAllData() { if (confirm('Wyczyścić wszystkie dane?')) { localStorage.removeItem(STORAGE_KEY); appState = getDefaultState(); saveDatabase(); switchTab('office'); } }
+    function resetAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState = getDefaultState();
+      saveDatabase();
+      switchTab('office');
+      showToast('Wyczyszczono pamięć lokalną.', 'info');
+    }
 
     function registerSingleFilePwa() {
       try {
@@ -1389,7 +1395,6 @@
       } catch (e) {}
     }
 
-    // Start
     registerSingleFilePwa();
     updateHeaderInfo();
     renderOfficeView();
