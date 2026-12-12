@@ -12,13 +12,11 @@
   <title>StrzelnicaPRO — Rejestracja, Sędziowanie QR i Komunikat PZSS</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <style>
     :root {
       --bg-app: #eef2f6;
-      --bg-card: #ffffff;
       --text-main: #0f172a;
     }
     body {
@@ -39,7 +37,6 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Pasek górny -->
   <header class="no-print bg-slate-950 text-white sticky top-0 z-30 border-b border-slate-800 shadow-lg">
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -308,7 +305,6 @@
 
   </main>
 
-  <!-- Modal QR karty -->
   <div id="entry-qr-modal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-xs w-full p-5 text-center space-y-3 shadow-xl">
       <h3 class="font-bold text-slate-900">Karta startowa QR</h3>
@@ -395,6 +391,190 @@
       link.href = URL.createObjectURL(blob);
     })();
 
+    // Wbudowany generator macierzy QR (bez limitu 528 znaków qrcodejs)
+    const EmbeddedQR = (() => {
+      const EXP = new Uint8Array(256), LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x; LOG[x] = i;
+        x <<= 1; if (x & 256) x ^= 285;
+      }
+      function gfMul(a, b) { return (a && b) ? EXP[(LOG[a] + LOG[b]) % 255] : 0; }
+      function rsGen(n) {
+        let p = [1];
+        for (let i = 0; i < n; i++) {
+          const q = new Array(p.length + 1).fill(0);
+          for (let j = 0; j < p.length; j++) {
+            q[j] ^= p[j];
+            q[j + 1] ^= gfMul(p[j], EXP[i]);
+          }
+          p = q;
+        }
+        return p;
+      }
+      function rsRem(data, ecLen) {
+        const gen = rsGen(ecLen);
+        const res = data.slice().concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const f = res[i];
+          if (f) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], f);
+        }
+        return res.slice(data.length);
+      }
+      const CAPS = [
+        null,
+        [19,7,1],[34,10,1],[55,15,1],[80,20,1],[108,26,1],[136,18,2],[156,20,2],[194,24,2],[232,30,2],
+        [274,18,2],[324,20,4],[370,24,4],[428,26,4],[461,30,4],[523,22,6],[589,24,6],[647,28,6],[721,30,6],[795,28,7],
+        [861,28,7],[932,28,8],[1006,30,8],[1094,30,9],[1174,26,9],[1276,28,10],[1370,30,10],[1468,30,11],[1531,30,11],[1631,30,12]
+      ];
+      function utf8Bytes(str) {
+        const arr = [];
+        for (let i = 0; i < str.length; i++) {
+          let c = str.charCodeAt(i);
+          if (c < 0x80) arr.push(c);
+          else if (c < 0x800) arr.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          else {
+            if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+              const d = str.charCodeAt(++i);
+              c = 0x10000 + ((c & 0x3ff) << 10) + (d & 0x3ff);
+              arr.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+            } else {
+              arr.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+            }
+          }
+        }
+        return arr;
+      }
+      function build(text) {
+        const bytes = utf8Bytes(text);
+        let ver = 0;
+        for (let v = 1; v <= 29; v++) {
+          const cap = CAPS[v][0] - (v >= 10 ? 2 : 1);
+          if (bytes.length <= cap) { ver = v; break; }
+        }
+        if (!ver) return null;
+        const [totalData, ecLen, blocks] = CAPS[ver];
+        const bits = [];
+        const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+        pushBits(4, 4);
+        pushBits(bytes.length, ver >= 10 ? 16 : 8);
+        bytes.forEach(b => pushBits(b, 8));
+        const maxBits = totalData * 8;
+        for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+        while (bits.length % 8) bits.push(0);
+        const data = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+          data.push(v);
+        }
+        const pads = [0xec, 0x11]; let pi = 0;
+        while (data.length < totalData) data.push(pads[pi++ % 2]);
+
+        const bLen = Math.floor(totalData / blocks), extra = totalData % blocks;
+        const dBlocks = [], eBlocks = [];
+        let off = 0;
+        for (let b = 0; b < blocks; b++) {
+          const len = bLen + (b < extra ? 1 : 0);
+          const part = data.slice(off, off + len);
+          off += len;
+          dBlocks.push(part);
+          eBlocks.push(rsRem(part, ecLen));
+        }
+        const finalBytes = [];
+        const maxD = Math.max(...dBlocks.map(x => x.length));
+        for (let i = 0; i < maxD; i++) for (const blk of dBlocks) if (i < blk.length) finalBytes.push(blk[i]);
+        for (let i = 0; i < ecLen; i++) for (const blk of eBlocks) finalBytes.push(blk[i]);
+
+        const size = ver * 4 + 17;
+        const grid = Array.from({ length: size }, () => new Int8Array(size));
+        const fixed = Array.from({ length: size }, () => new Uint8Array(size));
+        const setMod = (r, c, v, isFixed = true) => {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            grid[r][c] = v ? 1 : 0;
+            if (isFixed) fixed[r][c] = 1;
+          }
+        };
+        const finder = (tr, tc) => {
+          for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+            const on = (r >= 0 && r <= 6 && (c === 0 || c === 6)) || (c >= 0 && c <= 6 && (r === 0 || r === 6)) || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+            setMod(tr + r, tc + c, on ? 1 : 0, true);
+          }
+        };
+        finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+        for (let i = 8; i < size - 8; i++) {
+          setMod(6, i, i % 2 === 0 ? 1 : 0, true);
+          setMod(i, 6, i % 2 === 0 ? 1 : 0, true);
+        }
+        setMod(size - 8, 8, 1, true);
+        if (ver >= 2) {
+          const pos = [6, size - 7];
+          if (ver >= 7) pos.splice(1, 0, Math.floor((size - 13) / 2));
+          for (const r of pos) for (const c of pos) {
+            if (fixed[r][c]) continue;
+            for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+              setMod(r + dr, c + dc, (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (!dr && !dc)) ? 1 : 0, true);
+            }
+          }
+        }
+        let bi = 0, dir = -1;
+        for (let c = size - 1; c > 0; c -= 2) {
+          if (c === 6) c--;
+          for (let r = dir < 0 ? size - 1 : 0; dir < 0 ? r >= 0 : r < size; r += dir) {
+            for (let dc = 0; dc < 2; dc++) {
+              const cc = c - dc;
+              if (fixed[r][cc]) continue;
+              const byte = finalBytes[bi >> 3] || 0;
+              const bit = (byte >> (7 - (bi & 7))) & 1;
+              bi++;
+              const mask = (r + cc) % 2 === 0;
+              grid[r][cc] = bit ^ (mask ? 1 : 0);
+            }
+          }
+          dir = -dir;
+        }
+        // Format info (ECC L = 1, mask 0)
+        const fmtBits = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
+        for (let i = 0; i < 6; i++) { grid[8][i] = fmtBits[i]; grid[i][8] = fmtBits[14 - i]; }
+        grid[8][7] = fmtBits[6]; grid[8][8] = fmtBits[7]; grid[7][8] = fmtBits[8];
+        for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = fmtBits[i];
+        for (let i = 0; i < 8; i++) grid[8][size - 8 + i] = fmtBits[7 + i];
+        return { size, grid };
+      }
+      function render(container, text, pxSize) {
+        const qr = build(text);
+        if (!qr) return false;
+        const quiet = 4;
+        const total = qr.size + quiet * 2;
+        const scale = Math.max(2, Math.floor(pxSize / total));
+        const canvas = document.createElement('canvas');
+        canvas.width = total * scale;
+        canvas.height = total * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0f172a';
+        for (let r = 0; r < qr.size; r++) {
+          for (let c = 0; c < qr.size; c++) {
+            if (qr.grid[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+          }
+        }
+        container.innerHTML = '';
+        container.appendChild(canvas);
+        return true;
+      }
+      return { render };
+    })();
+
+    function safeRenderQrCode(container, text, size = 210, fallbackMsg = 'Za dużo danych dla kodu QR.') {
+      if (!container) return false;
+      container.innerHTML = '';
+      const rawText = String(text || '').trim();
+      if (!rawText) return false;
+      if (EmbeddedQR.render(container, rawText, size)) return true;
+      container.innerHTML = `<p class="text-xs text-red-600 font-bold p-3">${escapeHtml(fallbackMsg)}</p>`;
+      return false;
+    }
+
     function switchTab(tabName) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       const target = document.getElementById(`tab-${tabName}`);
@@ -433,41 +613,11 @@
       return `${location.origin}${location.pathname}#qr-register=${cfg}`;
     }
 
-    function safeRenderQrCode(container, text, size = 210, fallbackMsg = 'Za dużo danych dla kodu QR.') {
-      if (!container) return false;
-      container.innerHTML = '';
-      const rawText = String(text || '').trim();
-      if (!rawText) return false;
-
-      if (typeof QRCode !== 'undefined') {
-        const levels = [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M];
-        for (const level of levels) {
-          try {
-            const holder = document.createElement('div');
-            container.innerHTML = '';
-            container.appendChild(holder);
-            new QRCode(holder, { text: rawText, width: size, height: size, correctLevel: level });
-            if (holder.querySelector('canvas') || holder.querySelector('img')) return true;
-          } catch (e) {
-            container.innerHTML = '';
-          }
-        }
-      }
-
-      container.innerHTML = `<p class="text-xs text-red-600 font-bold p-3">${escapeHtml(fallbackMsg)}</p>`;
-      return false;
-    }
-
     function renderEntrancePosterQr() {
       const codesArr = appState.competitions.map(c => String(c.code || '').trim().toUpperCase()).filter(Boolean);
       const c = document.getElementById('poster-qrcode-container');
-      for (const limit of [6, 3, 1]) {
-        const url = buildEntranceRegistrationUrl(limit);
-        if (safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.')) {
-          if (codesArr.length > limit) showToast(`Skrócono listę konkurencji w QR plakatu (do ${limit}).`, 'info');
-          break;
-        }
-      }
+      const url = buildEntranceRegistrationUrl(6);
+      safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.');
       document.getElementById('poster-comp-title').textContent = appState.metadata.name || 'Rejestracja na Zawody';
       document.getElementById('poster-comp-list').textContent = codesArr.join(', ') || 'brak';
     }
@@ -492,10 +642,10 @@
     }
 
     function generateShooterRegistrationQr() {
-      const name = normalizeQrPart(document.getElementById('qr-name').value, 60);
-      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak', 40);
+      const name = normalizeQrPart(document.getElementById('qr-name').value, 80);
+      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak', 60);
       const noLic = document.getElementById('qr-no-lic').checked;
-      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 24) || 'BRAK');
+      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 30) || 'BRAK');
       const codes = [...document.querySelectorAll('.qr-comp-cb:checked')].map(el => el.value);
 
       if (!name) return showToast('Wpisz imię i nazwisko.', 'error');
