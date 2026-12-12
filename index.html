@@ -440,15 +440,22 @@
         container.innerHTML = '<p class="text-xs text-red-600 font-bold p-3">Brak biblioteki QRCode.</p>';
         return false;
       }
-      const rawText = String(text || '');
-      const candidates = [rawText, rawText.slice(0, 320), rawText.slice(0, 180)];
+      const rawText = String(text || '').trim();
+      const candidates = [
+        rawText,
+        rawText.slice(0, 260),
+        rawText.slice(0, 140),
+        rawText.slice(0, 90)
+      ];
       for (const candidate of candidates) {
         if (!candidate) continue;
-        for (const level of [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M]) {
+        for (const level of [QRCode.CorrectLevel.L]) {
           try {
+            const holder = document.createElement('div');
             container.innerHTML = '';
-            new QRCode(container, { text: candidate, width: size, height: size, correctLevel: level });
-            if (container.querySelector('canvas') || container.querySelector('img')) return true;
+            container.appendChild(holder);
+            new QRCode(holder, { text: candidate, width: size, height: size, correctLevel: level });
+            if (holder.querySelector('canvas') || holder.querySelector('img')) return true;
           } catch (e) {
             container.innerHTML = '';
           }
@@ -492,18 +499,18 @@
     }
 
     function generateShooterRegistrationQr() {
-      const name = normalizeQrPart(document.getElementById('qr-name').value, 45);
-      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak klubu', 35);
+      const name = normalizeQrPart(document.getElementById('qr-name').value, 28);
+      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak', 20);
       const noLic = document.getElementById('qr-no-lic').checked;
-      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 20) || 'BRAK');
+      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 14) || 'BRAK');
       const codes = [...document.querySelectorAll('.qr-comp-cb:checked')].map(el => el.value);
 
       if (!name) return showToast('Wpisz imię i nazwisko.', 'error');
       if (!codes.length) return showToast('Zaznacz przynajmniej jedną konkurencję.', 'error');
 
-      const payload = `PZSS1|${name}|${club}|${lic}|${codes.slice(0, 6).join(',')}`;
+      const payload = `PZSS1|${name}|${club}|${lic}|${codes.slice(0, 4).join(',')}`;
       const container = document.getElementById('self-qrcode-container');
-      const ok = safeRenderQrCode(container, payload, 210, 'Dane w QR są za długie.');
+      const ok = safeRenderQrCode(container, payload, 210, 'Kod QR jest za długi.');
       if (!ok) return showToast('Kod QR jest za długi.', 'error');
 
       document.getElementById('self-qr-empty').classList.add('hidden');
