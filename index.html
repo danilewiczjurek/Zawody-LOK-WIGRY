@@ -404,6 +404,7 @@
     let appState = loadState();
     let activeEntryId = null;
     let expandedShooterKey = null;
+    let currentJudgeGroups = [];
     let activeShots = [];
     let activeMaxShots = 10;
     let qrStream = null;
@@ -731,6 +732,7 @@
       });
 
       const groups = [...groupsMap.values()];
+      currentJudgeGroups = groups;
       if (!groups.length) {
         const rawQuery = (document.getElementById('judge-search').value || '').trim();
         const safeBtnArg = escapeHtml(rawQuery).replace(/'/g, "\\'");
@@ -742,11 +744,10 @@
         return;
       }
 
-      document.getElementById('judge-list').innerHTML = groups.map(g => {
+      document.getElementById('judge-list').innerHTML = groups.map((g, idx) => {
         const isExpanded = expandedShooterKey === g.key || Boolean(q);
         const scoredCount = g.entries.filter(x => x.score !== null && x.score !== undefined).length;
         const allDone = scoredCount === g.entries.length;
-        const encodedKey = encodeURIComponent(g.key);
 
         const itemsHtml = g.entries.map(e => {
           const isScored = e.score !== null && e.score !== undefined;
@@ -770,7 +771,7 @@
 
         return `
           <div class="rounded-xl border ${isExpanded ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-slate-50'} overflow-hidden transition">
-            <button type="button" onclick="toggleJudgeShooter('${encodedKey}')" class="w-full text-left p-3.5 flex items-center justify-between gap-2 hover:bg-slate-100/70 transition">
+            <button type="button" onclick="toggleJudgeShooter(${idx})" class="w-full text-left p-3.5 flex items-center justify-between gap-2 hover:bg-slate-100/70 transition">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(g.shooterName)}</span>
@@ -790,19 +791,15 @@
       }).join('');
     }
 
-    function toggleJudgeShooter(encodedKey) {
-      const key = decodeURIComponent(encodedKey);
+    function toggleJudgeShooter(idx) {
+      const group = currentJudgeGroups[idx];
+      if (!group) return;
+      const key = group.key;
       if (expandedShooterKey === key) {
         expandedShooterKey = null;
-        if (activeEntryId) {
-          const activeEntry = appState.entries.find(x => x.id === activeEntryId);
-          if (activeEntry) {
-            const activeKey = `${(activeEntry.shooterName || '').trim().toLowerCase()}|${(activeEntry.license || 'BRAK').trim().toLowerCase()}`;
-            if (activeKey === key) {
-              activeEntryId = null;
-              document.getElementById('judge-card').classList.add('hidden');
-            }
-          }
+        if (activeEntryId && group.entries.some(x => x.id === activeEntryId)) {
+          activeEntryId = null;
+          document.getElementById('judge-card').classList.add('hidden');
         }
       } else {
         expandedShooterKey = key;
