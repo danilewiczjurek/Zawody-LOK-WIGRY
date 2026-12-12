@@ -11,27 +11,24 @@
   <link id="pwa-manifest-link" rel="manifest" />
   <title>StrzelnicaPRO — Rejestracja, Sędziowanie QR i Komunikat PZSS</title>
 
-  <!-- Tailwind CSS (CDN) -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Biblioteka QRCode.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- Skaner QR z kamery (jsQR) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <style>
     :root {
-      --bg-app: #f1f5f9;
+      --bg-app: #eef2f6;
       --bg-card: #ffffff;
       --text-main: #0f172a;
     }
     body {
-      background-color: var(--bg-app);
+      background: radial-gradient(circle at top, #f8fafc 0%, var(--bg-app) 65%);
       color: var(--text-main);
       -webkit-tap-highlight-color: transparent;
     }
     .sig-pad {
       touch-action: none;
-      background-image: linear-gradient(to bottom, transparent 92%, #cbd5e1 92%);
+      background-image: linear-gradient(to bottom, transparent 90%, #cbd5e1 90%);
     }
     @media print {
       .no-print { display: none !important; }
@@ -43,17 +40,21 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Pasek górny -->
-  <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+  <header class="no-print bg-slate-950 text-white sticky top-0 z-30 border-b border-slate-800 shadow-lg">
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-lg">🎯</div>
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-black flex items-center justify-center text-xl shadow-sm">🎯</div>
         <div>
-          <h1 class="font-bold text-base sm:text-lg leading-tight">StrzelnicaPRO</h1>
-          <p id="header-meta" class="text-xs text-slate-300">Zawody PZSS • Offline + QR</p>
+          <div class="flex items-center gap-2">
+            <h1 class="font-black text-base sm:text-lg tracking-tight">StrzelnicaPRO</h1>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Offline + QR</span>
+          </div>
+          <p id="header-meta" class="text-xs text-slate-400">Zawody PZSS • Biuro i Sędziowanie</p>
         </div>
       </div>
+
       <nav class="flex flex-wrap gap-1.5" id="main-tabs">
-        <button data-tab="office" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950">1. Biuro Zawodów</button>
+        <button data-tab="office" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-400 text-slate-950">1. Biuro Zawodów</button>
         <button data-tab="qr" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">2. Rejestracja QR</button>
         <button data-tab="judge" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">3. Panel Sędziego</button>
         <button data-tab="results" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">4. Wyniki i Komunikat</button>
@@ -62,49 +63,70 @@
     </div>
   </header>
 
-  <!-- Główna zawartość -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
 
     <!-- 1. BIURO ZAWODÓW -->
     <section id="tab-office" class="tab-panel space-y-6">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Starty</p>
+          <p id="kpi-entries" class="text-2xl font-black text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Ocenione</p>
+          <p id="kpi-scored" class="text-2xl font-black text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Konkurencje</p>
+          <p id="kpi-comps" class="text-2xl font-black text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Skany QR</p>
+          <p id="kpi-scans" class="text-2xl font-black text-amber-600 mt-1">0</p>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">Metadane zawodów</h2>
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Metadane zawodów</h2>
+          <span class="text-xs text-slate-400">Widoczne w komunikacie PZSS</span>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Nazwa zawodów</label>
-            <input id="meta-name" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" placeholder="np. Zawody Strzeleckie o Puchar Prezesa" />
+            <input id="meta-name" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Data</label>
-            <input id="meta-date" type="date" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+            <input id="meta-date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Strzelnica / Organizator</label>
-            <input id="meta-club" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" placeholder="np. KS Strzelec" />
+            <input id="meta-club" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Sędzia Główny</label>
-            <input id="meta-chief" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+            <input id="meta-chief" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Przewodniczący RTS</label>
-            <input id="meta-rts" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+            <input id="meta-rts" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Obserwator PZSS/WZSS</label>
-            <input id="meta-observer" type="text" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+            <input id="meta-observer" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
         </div>
-        <button id="btn-save-meta" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Zapisz metadane</button>
+        <button id="btn-save-meta" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800">Zapisz metadane</button>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-bold text-slate-900">Konkurencje</h2>
-          <div class="flex gap-2">
-            <input id="comp-code" type="text" placeholder="Kod (np. PSP10)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-32 uppercase" />
-            <input id="comp-name" type="text" placeholder="Nazwa konkurencji" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-56" />
-            <button id="btn-add-comp" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400">+ Dodaj</button>
+          <div class="flex flex-wrap gap-2">
+            <input id="comp-code" type="text" placeholder="Kod (np. PSP10)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm w-32 uppercase" />
+            <input id="comp-name" type="text" placeholder="Nazwa konkurencji" class="rounded-xl border border-slate-300 px-3 py-2 text-sm w-56" />
+            <button id="btn-add-comp" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300">+ Dodaj</button>
           </div>
         </div>
         <div id="comp-list" class="flex flex-wrap gap-2"></div>
@@ -113,24 +135,24 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <h2 class="text-lg font-bold text-slate-900">Lista startowa (<span id="entries-count">0</span>)</h2>
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <input id="entry-name" type="text" placeholder="Imię i nazwisko" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <input id="entry-club" type="text" placeholder="Klub" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <input id="entry-lic" type="text" placeholder="Nr licencji (lub BRAK)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <select id="entry-comp" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+          <input id="entry-name" type="text" placeholder="Imię i nazwisko" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <input id="entry-club" type="text" placeholder="Klub" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <input id="entry-lic" type="text" placeholder="Nr licencji (lub BRAK)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <select id="entry-comp" class="rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
         </div>
-        <button id="btn-add-entry" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500">+ Dopisz zawodnika</button>
+        <button id="btn-add-entry" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-500">+ Dopisz zawodnika</button>
 
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
-                <th class="py-2 pr-3">Zawodnik</th>
-                <th class="py-2 pr-3">Klub</th>
-                <th class="py-2 pr-3">Licencja</th>
-                <th class="py-2 pr-3">Konkurencja</th>
-                <th class="py-2 pr-3">Zm / St</th>
-                <th class="py-2 pr-3">Wynik</th>
-                <th class="py-2 text-right">Akcje</th>
+                <th class="py-2.5 pr-3">Zawodnik</th>
+                <th class="py-2.5 pr-3">Klub</th>
+                <th class="py-2.5 pr-3">Licencja</th>
+                <th class="py-2.5 pr-3">Konkurencja</th>
+                <th class="py-2.5 pr-3">Zm / St</th>
+                <th class="py-2.5 pr-3">Wynik</th>
+                <th class="py-2.5 text-right">Akcje</th>
               </tr>
             </thead>
             <tbody id="entries-tbody" class="divide-y divide-slate-100"></tbody>
@@ -142,14 +164,13 @@
     <!-- 2. REJESTRACJA QR -->
     <section id="tab-qr" class="tab-panel hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- A. Formularz zawodnika -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
           <h2 class="text-lg font-bold text-slate-900">A. Formularz Zawodnika (QR)</h2>
           <div class="space-y-3">
-            <input id="qr-name" type="text" placeholder="Imię i nazwisko" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <input id="qr-club" type="text" placeholder="Klub / Miasto" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <input id="qr-name" type="text" placeholder="Imię i nazwisko" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            <input id="qr-club" type="text" placeholder="Klub / Miasto" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
             <div class="flex items-center gap-3">
-              <input id="qr-lic" type="text" placeholder="Nr licencji PZSS" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input id="qr-lic" type="text" placeholder="Nr licencji PZSS" class="flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
               <label class="flex items-center gap-1.5 text-sm text-slate-700 select-none">
                 <input id="qr-no-lic" type="checkbox" class="rounded" />
                 Bez licencji
@@ -159,7 +180,7 @@
               <p class="text-xs font-semibold text-slate-600 mb-1.5">Wybierz konkurencje:</p>
               <div id="qr-comp-checkboxes" class="flex flex-wrap gap-2"></div>
             </div>
-            <button id="btn-gen-qr" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400">Generuj mój kod QR</button>
+            <button id="btn-gen-qr" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm hover:bg-amber-300">Generuj mój kod QR</button>
           </div>
 
           <div id="self-qr-empty" class="border border-dashed border-slate-300 rounded-xl p-6 text-center text-sm text-slate-500">
@@ -171,13 +192,12 @@
           </div>
         </div>
 
-        <!-- B. QR na stronę klubu / plakat -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 flex flex-col items-center text-center">
           <h2 class="text-lg font-bold text-slate-900">B. QR na stronę klubu / plakat</h2>
           <p id="poster-comp-title" class="text-sm font-semibold text-slate-700">Rejestracja na Zawody</p>
           <div id="poster-qrcode-container" class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-center"></div>
           <p class="text-xs text-slate-500">Konkurencje: <span id="poster-comp-list" class="font-semibold text-slate-700"></span></p>
-          <button id="btn-refresh-poster-qr" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Odśwież QR plakatu</button>
+          <button id="btn-refresh-poster-qr" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Odśwież QR plakatu</button>
         </div>
       </div>
     </section>
@@ -188,12 +208,11 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-lg font-bold text-slate-900">Panel Sędziego</h2>
           <div class="flex flex-wrap gap-2">
-            <button id="btn-scan-qr" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm hover:bg-amber-300">📷 Skanuj QR</button>
-            <button id="btn-stop-qr" class="hidden px-4 py-2 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-500">⏹ Zatrzymaj kamerę</button>
+            <button id="btn-scan-qr" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-sm hover:bg-amber-300">📷 Skanuj QR</button>
+            <button id="btn-stop-qr" class="hidden px-4 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-500">⏹ Zatrzymaj kamerę</button>
           </div>
         </div>
 
-        <!-- Podgląd kamery QR -->
         <div id="qr-scanner-box" class="hidden rounded-xl overflow-hidden bg-slate-950 p-3 space-y-2">
           <video id="qr-video" class="w-full max-h-72 rounded-lg mx-auto" playsinline></video>
           <p id="qr-scan-status" class="text-xs text-center text-amber-300">Skieruj aparat na kod QR zawodnika...</p>
@@ -203,7 +222,6 @@
         <div id="judge-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
 
-      <!-- Karta oceniania -->
       <div id="judge-card" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
@@ -215,9 +233,9 @@
 
         <div class="flex flex-wrap items-center gap-3">
           <label class="text-xs font-semibold text-slate-600">Suma punktów:</label>
-          <input id="judge-score" type="number" min="0" max="600" class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" />
+          <input id="judge-score" type="number" min="0" max="600" class="w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
           <label class="text-xs font-semibold text-slate-600">10X:</label>
-          <input id="judge-x" type="number" min="0" max="60" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" />
+          <input id="judge-x" type="number" min="0" max="60" class="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
         </div>
 
         <div>
@@ -237,16 +255,16 @@
       <div class="print-page bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
         <div class="no-print flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-2">
-            <select id="results-comp" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
-            <select id="results-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <select id="results-comp" class="rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+            <select id="results-filter" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <option value="all">Open (wszyscy)</option>
               <option value="licensed">Tylko z licencją PZSS</option>
               <option value="amateur">Amatorzy / Bez licencji</option>
             </select>
           </div>
           <div class="flex gap-2">
-            <button id="btn-export-csv" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200">Eksport CSV</button>
-            <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Drukuj / Zapisz PDF</button>
+            <button id="btn-export-csv" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200">Eksport CSV</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Drukuj / Zapisz PDF</button>
           </div>
         </div>
 
@@ -278,8 +296,8 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <h2 class="text-lg font-bold text-slate-900">Synchronizacja i kopia zapasowa (.json)</h2>
         <div class="flex flex-wrap gap-3">
-          <button id="btn-export-json" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Pobierz pełną bazę (.json)</button>
-          <label class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold hover:bg-amber-400 cursor-pointer">
+          <button id="btn-export-json" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800">Pobierz pełną bazę (.json)</button>
+          <label class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-black hover:bg-amber-300 cursor-pointer">
             Scal wyniki z pliku (.json)
             <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
           </label>
@@ -296,11 +314,10 @@
       <h3 class="font-bold text-slate-900">Karta startowa QR</h3>
       <div id="entry-qr-container" class="flex justify-center p-2 bg-slate-50 rounded-xl"></div>
       <p id="entry-qr-details" class="text-xs text-slate-600"></p>
-      <button id="btn-close-entry-qr" class="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Zamknij</button>
+      <button id="btn-close-entry-qr" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Zamknij</button>
     </div>
   </div>
 
-  <!-- Toast -->
   <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity z-50"></div>
 
   <script>
@@ -363,7 +380,6 @@
       showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
     }
 
-    // Rejestracja prostego manifestu PWA w pamięci
     (function setupManifest() {
       const link = document.getElementById('pwa-manifest-link');
       if (!link) return;
@@ -379,7 +395,6 @@
       link.href = URL.createObjectURL(blob);
     })();
 
-    // Zakładki
     function switchTab(tabName) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       const target = document.getElementById(`tab-${tabName}`);
@@ -387,8 +402,8 @@
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === tabName;
-        btn.className = `tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${
-          active ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+        btn.className = `tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold ${
+          active ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
         }`;
       });
 
@@ -408,8 +423,7 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Bezpieczne renderowanie QR (chroni przed code length overflow)
-    function buildEntranceRegistrationUrl(limitComps = 8) {
+    function buildEntranceRegistrationUrl(limitComps = 6) {
       const codes = appState.competitions
         .map(c => String(c.code || '').trim().toUpperCase())
         .filter(Boolean)
@@ -426,17 +440,18 @@
         container.innerHTML = '<p class="text-xs text-red-600 font-bold p-3">Brak biblioteki QRCode.</p>';
         return false;
       }
-      // qrcode.min.js potrafi rzucić "code length overflow" mimo try/catch wewnątrz samej biblioteki,
-      // więc tniemy tekst i używamy najniższego poziomu korekcji (L) dla długich payloadów.
-      const maxSafeLen = 380;
-      const safeText = String(text || '').slice(0, maxSafeLen);
-      const levels = [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M];
-      for (const level of levels) {
-        try {
-          new QRCode(container, { text: safeText, width: size, height: size, correctLevel: level });
-          if (container.querySelector('canvas') || container.querySelector('img')) return true;
-        } catch (e) {
-          container.innerHTML = '';
+      const rawText = String(text || '');
+      const candidates = [rawText, rawText.slice(0, 320), rawText.slice(0, 180)];
+      for (const candidate of candidates) {
+        if (!candidate) continue;
+        for (const level of [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M]) {
+          try {
+            container.innerHTML = '';
+            new QRCode(container, { text: candidate, width: size, height: size, correctLevel: level });
+            if (container.querySelector('canvas') || container.querySelector('img')) return true;
+          } catch (e) {
+            container.innerHTML = '';
+          }
         }
       }
       container.innerHTML = `<p class="text-xs text-red-600 font-bold p-3">${escapeHtml(fallbackMsg)}</p>`;
@@ -444,18 +459,12 @@
     }
 
     function renderEntrancePosterQr() {
-      const codesArr = appState.competitions
-        .map(c => String(c.code || '').trim().toUpperCase())
-        .filter(Boolean);
+      const codesArr = appState.competitions.map(c => String(c.code || '').trim().toUpperCase()).filter(Boolean);
       const c = document.getElementById('poster-qrcode-container');
-      let ok = false;
       for (const limit of [6, 3, 1]) {
         const url = buildEntranceRegistrationUrl(limit);
-        ok = safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.');
-        if (ok) {
-          if (codesArr.length > limit) {
-            showToast(`Skrócono listę konkurencji w QR plakatu (do ${limit}).`, 'info');
-          }
+        if (safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.')) {
+          if (codesArr.length > limit) showToast(`Skrócono listę konkurencji w QR plakatu (do ${limit}).`, 'info');
           break;
         }
       }
@@ -473,23 +482,30 @@
       `).join('');
     }
 
+    function normalizeQrPart(str, maxLen) {
+      return String(str || '')
+        .replace(/\|/g, '/')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .slice(0, maxLen);
+    }
+
     function generateShooterRegistrationQr() {
-      const name = document.getElementById('qr-name').value.trim();
-      const club = document.getElementById('qr-club').value.trim() || 'Brak klubu';
+      const name = normalizeQrPart(document.getElementById('qr-name').value, 45);
+      const club = normalizeQrPart(document.getElementById('qr-club').value || 'Brak klubu', 35);
       const noLic = document.getElementById('qr-no-lic').checked;
-      const lic = noLic ? 'BRAK' : (document.getElementById('qr-lic').value.trim() || 'BRAK');
+      const lic = noLic ? 'BRAK' : (normalizeQrPart(document.getElementById('qr-lic').value, 20) || 'BRAK');
       const codes = [...document.querySelectorAll('.qr-comp-cb:checked')].map(el => el.value);
 
       if (!name) return showToast('Wpisz imię i nazwisko.', 'error');
       if (!codes.length) return showToast('Zaznacz przynajmniej jedną konkurencję.', 'error');
 
-      const payload = `PZSS1|${name}|${club}|${lic}|${codes.join(',')}`;
+      const payload = `PZSS1|${name}|${club}|${lic}|${codes.slice(0, 6).join(',')}`;
       const container = document.getElementById('self-qrcode-container');
-      const ok = safeRenderQrCode(container, payload, 210, 'Dane w QR są za długie — skróć nazwę klubu lub liczbę konkurencji.');
-      if (!ok) {
-        showToast('Kod QR jest za długi (limit znaków).', 'error');
-        return;
-      }
+      const ok = safeRenderQrCode(container, payload, 210, 'Dane w QR są za długie.');
+      if (!ok) return showToast('Kod QR jest za długi.', 'error');
+
       document.getElementById('self-qr-empty').classList.add('hidden');
       document.getElementById('self-qr-result').classList.remove('hidden');
       document.getElementById('self-qr-summary').innerHTML = `<strong>${escapeHtml(name)}</strong> • ${escapeHtml(club)}<br>Licencja: ${escapeHtml(lic)}<br>Konkurencje: ${escapeHtml(codes.join(', '))}`;
@@ -498,15 +514,13 @@
     function openEntryQrModal(id) {
       const e = appState.entries.find(x => x.id === id);
       if (!e) return;
-      const c = document.getElementById('entry-qr-container');
-      safeRenderQrCode(c, `CARD|${e.id}`, 190, 'Nie udało się wygenerować QR karty.');
+      safeRenderQrCode(document.getElementById('entry-qr-container'), `CARD|${e.id}`, 190, 'Nie udało się wygenerować QR karty.');
       document.getElementById('entry-qr-details').innerHTML = `<strong>${escapeHtml(e.shooterName)}</strong> • Zm. ${e.shift || 1} / St. ${e.lane || 1}`;
       const m = document.getElementById('entry-qr-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
     }
 
-    // Biuro zawodów
     function syncMetaInputs() {
       const m = appState.metadata;
       document.getElementById('meta-name').value = m.name || '';
@@ -520,31 +534,32 @@
 
     function renderOffice() {
       syncMetaInputs();
-      const compList = document.getElementById('comp-list');
-      const compSelect = document.getElementById('entry-comp');
-      const resSelect = document.getElementById('results-comp');
+      const scoredCount = appState.entries.filter(e => e.score !== null && e.score !== undefined).length;
+      document.getElementById('kpi-entries').textContent = appState.entries.length;
+      document.getElementById('kpi-scored').textContent = scoredCount;
+      document.getElementById('kpi-comps').textContent = appState.competitions.length;
+      document.getElementById('kpi-scans').textContent = appState.scanHistory.length;
 
-      compList.innerHTML = appState.competitions.map(c => `
+      document.getElementById('comp-list').innerHTML = appState.competitions.map(c => `
         <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">
           <strong>${escapeHtml(c.code)}</strong> — ${escapeHtml(c.name)}
         </span>
       `).join('');
 
       const optionsHtml = appState.competitions.map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)}</option>`).join('');
-      compSelect.innerHTML = optionsHtml;
-      resSelect.innerHTML = optionsHtml;
+      document.getElementById('entry-comp').innerHTML = optionsHtml;
+      document.getElementById('results-comp').innerHTML = optionsHtml;
 
       document.getElementById('entries-count').textContent = appState.entries.length;
-      const tbody = document.getElementById('entries-tbody');
-      tbody.innerHTML = appState.entries.map(e => `
+      document.getElementById('entries-tbody').innerHTML = appState.entries.map(e => `
         <tr>
-          <td class="py-2 pr-3 font-semibold">${escapeHtml(e.shooterName)}</td>
-          <td class="py-2 pr-3 text-slate-600">${escapeHtml(e.club)}</td>
-          <td class="py-2 pr-3 text-slate-600">${escapeHtml(e.license || 'BRAK')}</td>
-          <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-bold">${escapeHtml(e.competition)}</span></td>
-          <td class="py-2 pr-3 text-xs text-slate-500">${e.shift || 1} / ${e.lane || 1}</td>
-          <td class="py-2 pr-3 font-bold">${e.score ?? '—'} <span class="text-xs text-slate-400">(${e.xCount ?? 0}X)</span></td>
-          <td class="py-2 text-right space-x-2">
+          <td class="py-2.5 pr-3 font-semibold">${escapeHtml(e.shooterName)}</td>
+          <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(e.club)}</td>
+          <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(e.license || 'BRAK')}</td>
+          <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-bold">${escapeHtml(e.competition)}</span></td>
+          <td class="py-2.5 pr-3 text-xs text-slate-500">${e.shift || 1} / ${e.lane || 1}</td>
+          <td class="py-2.5 pr-3 font-bold">${e.score ?? '—'} <span class="text-xs text-slate-400">(${e.xCount ?? 0}X)</span></td>
+          <td class="py-2.5 text-right space-x-2">
             <button onclick="openEntryQrModal('${e.id}')" class="text-xs font-semibold text-amber-700 hover:underline">QR</button>
             <button onclick="deleteEntry('${e.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Usuń</button>
           </td>
@@ -558,7 +573,6 @@
       renderOffice();
     }
 
-    // Panel sędziego
     function renderJudgeList() {
       const q = (document.getElementById('judge-search').value || '').toLowerCase().trim();
       const filtered = appState.entries.filter(e =>
@@ -567,8 +581,7 @@
         (e.club || '').toLowerCase().includes(q) ||
         (e.license || '').toLowerCase().includes(q)
       );
-      const wrap = document.getElementById('judge-list');
-      wrap.innerHTML = filtered.map(e => `
+      document.getElementById('judge-list').innerHTML = filtered.map(e => `
         <button onclick="openJudgeCard('${e.id}')" class="text-left p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50 transition">
           <div class="flex items-center justify-between">
             <span class="font-bold text-sm text-slate-900">${escapeHtml(e.shooterName)}</span>
@@ -600,7 +613,6 @@
       }
     }
 
-    // Podpis na canvas
     (function setupSignature() {
       const canvas = document.getElementById('sig-canvas');
       const ctx = canvas.getContext('2d');
@@ -618,7 +630,6 @@
           y: ((clientY - rect.top) / rect.height) * canvas.height
         };
       }
-
       function start(ev) { ev.preventDefault(); drawing = true; const p = pos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
       function move(ev) { if (!drawing) return; ev.preventDefault(); const p = pos(ev); ctx.lineTo(p.x, p.y); ctx.stroke(); }
       function end() { drawing = false; }
@@ -630,48 +641,28 @@
       canvas.addEventListener('touchmove', move, { passive: false });
       window.addEventListener('touchend', end);
 
-      document.getElementById('btn-clear-sig').addEventListener('click', () => {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      });
+      document.getElementById('btn-clear-sig').addEventListener('click', () => ctx.clearRect(0, 0, canvas.width, canvas.height));
     })();
 
-    // Skaner QR (jsQR)
     function handleDecodedOfficeQr(raw) {
       const text = String(raw || '').trim();
-      if (!text.startsWith('PZSS1|')) {
-        showToast('Nieznany format QR.', 'error');
-        return;
-      }
+      if (!text.startsWith('PZSS1|')) return showToast('Nieznany format QR.', 'error');
       const parts = text.split('|');
       const name = (parts[1] || '').trim();
       const club = (parts[2] || 'Brak klubu').trim();
       const lic = (parts[3] || 'BRAK').trim();
       const comps = (parts[4] || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 
-      if (!name || !comps.length) {
-        showToast('Niekompletny kod QR zawodnika.', 'error');
-        return;
-      }
+      if (!name || !comps.length) return showToast('Niekompletny kod QR zawodnika.', 'error');
 
       let lastId = null;
       comps.forEach(code => {
         const existing = appState.entries.find(e => e.shooterName.toLowerCase() === name.toLowerCase() && e.competition === code);
-        if (existing) {
-          lastId = existing.id;
-          return;
-        }
+        if (existing) { lastId = existing.id; return; }
         const id = 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
         appState.entries.push({
-          id,
-          shooterName: name,
-          club,
-          license: lic,
-          competition: code,
-          shift: 1,
-          lane: (appState.entries.length % 10) + 1,
-          score: null,
-          xCount: 0,
-          signature: null
+          id, shooterName: name, club, license: lic, competition: code,
+          shift: 1, lane: (appState.entries.length % 10) + 1, score: null, xCount: 0, signature: null
         });
         lastId = id;
       });
@@ -699,8 +690,7 @@
 
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
-        let lastCode = '';
-        let lastTime = 0;
+        let lastCode = '', lastTime = 0;
 
         const tick = () => {
           if (video.readyState === video.HAVE_ENOUGH_DATA) {
@@ -712,8 +702,7 @@
             if (code && code.data) {
               const now = Date.now();
               if (code.data !== lastCode || now - lastTime > 2500) {
-                lastCode = code.data;
-                lastTime = now;
+                lastCode = code.data; lastTime = now;
                 handleDecodedOfficeQr(code.data);
               }
             }
@@ -735,7 +724,6 @@
       document.getElementById('btn-stop-qr').classList.add('hidden');
     }
 
-    // Wyniki
     function renderResults() {
       const comp = document.getElementById('results-comp').value;
       const filter = document.getElementById('results-filter').value;
@@ -772,7 +760,21 @@
         : 'Brak historii skanów QR.';
     }
 
-    // Zdarzenia
+    (function checkPosterHash() {
+      if (!location.hash.startsWith('#qr-register=')) return;
+      try {
+        const b64 = location.hash.slice('#qr-register='.length);
+        const cfg = JSON.parse(decodeURIComponent(escape(atob(b64))));
+        switchTab('qr');
+        if (cfg && cfg.c) {
+          const allowed = new Set(String(cfg.c).split(',').map(s => s.trim().toUpperCase()));
+          document.querySelectorAll('.qr-comp-cb').forEach(cb => {
+            if (allowed.has(cb.value.toUpperCase())) cb.checked = true;
+          });
+        }
+      } catch (e) {}
+    })();
+
     document.getElementById('btn-save-meta').addEventListener('click', () => {
       appState.metadata = {
         name: document.getElementById('meta-name').value.trim(),
@@ -782,9 +784,7 @@
         rts: document.getElementById('meta-rts').value.trim(),
         observer: document.getElementById('meta-observer').value.trim()
       };
-      saveState();
-      renderOffice();
-      showToast('Zapisano metadane.');
+      saveState(); renderOffice(); showToast('Zapisano metadane.');
     });
 
     document.getElementById('btn-add-comp').addEventListener('click', () => {
@@ -794,8 +794,7 @@
       appState.competitions.push({ code, name });
       document.getElementById('comp-code').value = '';
       document.getElementById('comp-name').value = '';
-      saveState();
-      renderOffice();
+      saveState(); renderOffice();
     });
 
     document.getElementById('btn-add-entry').addEventListener('click', () => {
@@ -805,20 +804,11 @@
       const competition = document.getElementById('entry-comp').value;
       if (!shooterName) return showToast('Podaj imię i nazwisko.', 'error');
       appState.entries.push({
-        id: 'e_' + Date.now().toString(36),
-        shooterName,
-        club,
-        license,
-        competition,
-        shift: 1,
-        lane: (appState.entries.length % 10) + 1,
-        score: null,
-        xCount: 0,
-        signature: null
+        id: 'e_' + Date.now().toString(36), shooterName, club, license, competition,
+        shift: 1, lane: (appState.entries.length % 10) + 1, score: null, xCount: 0, signature: null
       });
       document.getElementById('entry-name').value = '';
-      saveState();
-      renderOffice();
+      saveState(); renderOffice();
     });
 
     document.getElementById('btn-gen-qr').addEventListener('click', generateShooterRegistrationQr);
@@ -829,8 +819,7 @@
     document.getElementById('btn-close-card').addEventListener('click', () => document.getElementById('judge-card').classList.add('hidden'));
     document.getElementById('btn-close-entry-qr').addEventListener('click', () => {
       const m = document.getElementById('entry-qr-modal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
+      m.classList.add('hidden'); m.classList.remove('flex');
     });
 
     document.getElementById('btn-save-score').addEventListener('click', () => {
@@ -841,10 +830,7 @@
       e.score = scoreVal === '' ? null : Number(scoreVal);
       e.xCount = Number(document.getElementById('judge-x').value || 0);
       e.signature = document.getElementById('sig-canvas').toDataURL('image/png');
-      saveState();
-      renderOffice();
-      renderJudgeList();
-      showToast('Zapisano wynik i podpis.');
+      saveState(); renderOffice(); renderJudgeList(); showToast('Zapisano wynik i podpis.');
     });
 
     document.getElementById('results-comp').addEventListener('change', renderResults);
@@ -852,9 +838,7 @@
 
     document.getElementById('btn-export-csv').addEventListener('click', () => {
       const lines = ['Zawodnik;Klub;Licencja;Konkurencja;10X;Wynik'];
-      appState.entries.forEach(e => {
-        lines.push(`${e.shooterName};${e.club};${e.license || 'BRAK'};${e.competition};${e.xCount || 0};${e.score ?? ''}`);
-      });
+      appState.entries.forEach(e => lines.push(`${e.shooterName};${e.club};${e.license || 'BRAK'};${e.competition};${e.xCount || 0};${e.score ?? ''}`));
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -879,9 +863,7 @@
           const map = new Map(appState.entries.map(e => [e.id, e]));
           data.entries.forEach(e => map.set(e.id, { ...map.get(e.id), ...e }));
           appState.entries = [...map.values()];
-          saveState();
-          renderOffice();
-          renderJudgeList();
+          saveState(); renderOffice(); renderJudgeList();
           showToast('Scalono wyniki z pliku JSON.');
         }
       } catch (err) {
@@ -889,7 +871,6 @@
       }
     });
 
-    // Start
     renderOffice();
     switchTab('office');
   </script>
