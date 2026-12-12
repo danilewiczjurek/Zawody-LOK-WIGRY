@@ -426,10 +426,14 @@
         container.innerHTML = '<p class="text-xs text-red-600 font-bold p-3">Brak biblioteki QRCode.</p>';
         return false;
       }
-      const levels = [QRCode.CorrectLevel.M, QRCode.CorrectLevel.L];
+      // qrcode.min.js potrafi rzucić "code length overflow" mimo try/catch wewnątrz samej biblioteki,
+      // więc tniemy tekst i używamy najniższego poziomu korekcji (L) dla długich payloadów.
+      const maxSafeLen = 380;
+      const safeText = String(text || '').slice(0, maxSafeLen);
+      const levels = [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M];
       for (const level of levels) {
         try {
-          new QRCode(container, { text, width: size, height: size, correctLevel: level });
+          new QRCode(container, { text: safeText, width: size, height: size, correctLevel: level });
           if (container.querySelector('canvas') || container.querySelector('img')) return true;
         } catch (e) {
           container.innerHTML = '';
@@ -445,7 +449,7 @@
         .filter(Boolean);
       const c = document.getElementById('poster-qrcode-container');
       let ok = false;
-      for (const limit of [8, 4, 2]) {
+      for (const limit of [6, 3, 1]) {
         const url = buildEntranceRegistrationUrl(limit);
         ok = safeRenderQrCode(c, url, 220, 'Za dużo konkurencji dla jednego kodu QR.');
         if (ok) {
