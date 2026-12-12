@@ -916,8 +916,12 @@
     }
 
     function buildEntranceRegistrationUrl() {
-      const codes = appState.competitions.map(c => c.code).join(',');
-      const cfg = btoa(unescape(encodeURIComponent(JSON.stringify({ n: appState.metadata.name, c: codes }))));
+      const codes = appState.competitions
+        .map(c => String(c.code || '').trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 12)
+        .join(',');
+      const cfg = btoa(unescape(encodeURIComponent(JSON.stringify({ c: codes }))));
       return `${location.origin}${location.pathname}#qr-register=${cfg}`;
     }
 
@@ -925,7 +929,13 @@
       const url = buildEntranceRegistrationUrl();
       const c = document.getElementById('poster-qrcode-container');
       c.innerHTML = '';
-      if (typeof QRCode !== 'undefined') new QRCode(c, { text: url, width: 220, height: 220 });
+      if (typeof QRCode !== 'undefined') {
+        try {
+          new QRCode(c, { text: url, width: 220, height: 220 });
+        } catch (e) {
+          c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">Za dużo konkurencji dla jednego kodu QR. Skróć ich kody lub liczbę.</p>';
+        }
+      }
       document.getElementById('poster-comp-title').textContent = appState.metadata.name || 'Rejestracja na Zawody';
       document.getElementById('poster-comp-list').textContent = appState.competitions.map(x => x.code).join(', ');
     }
