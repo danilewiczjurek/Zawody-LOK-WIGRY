@@ -436,28 +436,24 @@
     function safeRenderQrCode(container, text, size = 210, fallbackMsg = 'Za dużo danych dla kodu QR.') {
       if (!container) return false;
       container.innerHTML = '';
-      if (typeof QRCode === 'undefined') {
-        container.innerHTML = '<p class="text-xs text-red-600 font-bold p-3">Brak biblioteki QRCode.</p>';
-        return false;
-      }
       const rawText = String(text || '').trim();
-      const candidates = [
-        rawText.slice(0, 320),
-        rawText.slice(0, 220),
-        rawText.slice(0, 140)
-      ];
-      for (const candidate of candidates) {
-        if (!candidate) continue;
-        try {
-          const holder = document.createElement('div');
-          container.innerHTML = '';
-          container.appendChild(holder);
-          new QRCode(holder, { text: candidate, width: size, height: size, correctLevel: QRCode.CorrectLevel.L });
-          if (holder.querySelector('canvas') || holder.querySelector('img')) return true;
-        } catch (e) {
-          container.innerHTML = '';
+      if (!rawText) return false;
+
+      if (typeof QRCode !== 'undefined') {
+        const levels = [QRCode.CorrectLevel.L, QRCode.CorrectLevel.M];
+        for (const level of levels) {
+          try {
+            const holder = document.createElement('div');
+            container.innerHTML = '';
+            container.appendChild(holder);
+            new QRCode(holder, { text: rawText, width: size, height: size, correctLevel: level });
+            if (holder.querySelector('canvas') || holder.querySelector('img')) return true;
+          } catch (e) {
+            container.innerHTML = '';
+          }
         }
       }
+
       container.innerHTML = `<p class="text-xs text-red-600 font-bold p-3">${escapeHtml(fallbackMsg)}</p>`;
       return false;
     }
