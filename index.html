@@ -1339,7 +1339,58 @@
     }
     function resetAllData() { if (confirm('Wyczyścić wszystkie dane?')) { localStorage.removeItem(STORAGE_KEY); appState = getDefaultState(); saveDatabase(); switchTab('office'); } }
 
+    function registerSingleFilePwa() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#020617"/><circle cx="96" cy="96" r="56" fill="none" stroke="#f59e0b" stroke-width="10"/><circle cx="96" cy="96" r="22" fill="#f59e0b"/></svg>`;
+        const iconUrl = `data:image/svg+xml;base64,${btoa(iconSvg)}`;
+        const manifest = {
+          name: 'StrzelnicaPRO PZSS',
+          short_name: 'StrzelnicaPRO',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#020617',
+          icons: [{ src: iconUrl, sizes: '192x192 512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const linkEl = document.getElementById('pwa-manifest-link');
+        if (linkEl) linkEl.href = manifestUrl;
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'strzelnica-pro-v1';
+            self.addEventListener('install', (event) => {
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+              );
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                caches.match(event.request).then((cached) => {
+                  return cached || fetch(event.request).then((res) => {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+                    return res;
+                  }).catch(() => cached);
+                })
+              );
+            });
+          `;
+          const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+          navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
     // Start
+    registerSingleFilePwa();
     updateHeaderInfo();
     renderOfficeView();
   </script>
