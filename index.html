@@ -974,13 +974,19 @@
         const maxLanes = parseInt(document.getElementById('qr-max-lanes')?.value, 10) || 15;
         const res = registerOrFindShooterFromPzss1(text, { defaultShift: shift, maxLanes });
         if (res.error) return showToast(res.error, 'error');
-        qrSessionHistory.unshift(`${res.shooterName} (Zm.${res.shift}/St.${res.lane})`);
+        const info = res.addedComps.length
+          ? `${res.shooterName} (Zm.${res.shift}/St.${res.lane}) • +${res.addedComps.join(',')}`
+          : `${res.shooterName} (już na liście, Zm.${res.shift}/St.${res.lane})`;
+        qrSessionHistory.unshift(info);
         document.getElementById('qr-scan-history').innerHTML = qrSessionHistory.slice(0, 15).map(x => `<div class="p-2 rounded bg-slate-50 border">${escapeHtml(x)}</div>`).join('');
-        showToast(`Dodano: ${res.shooterName}`);
+        showToast(res.addedComps.length ? `Dodano: ${res.shooterName}` : `Zawodnik był już na liście: ${res.shooterName}`, res.addedComps.length ? 'success' : 'info');
         renderEntriesList();
       } else if (text.startsWith('CARD|')) {
         const entry = appState.entries.find(e => e.id === text.slice(5).trim());
         if (entry) { switchTab('judge'); openScoringModal(entry.id); }
+        else showToast('Nie znaleziono karty startowej z QR.', 'error');
+      } else if (text) {
+        showToast('Nieznany format QR (oczekiwano PZSS1|... lub CARD|...).', 'error');
       }
     }
 
